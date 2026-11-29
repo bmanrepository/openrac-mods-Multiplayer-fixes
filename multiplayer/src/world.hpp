@@ -889,6 +889,8 @@ private:
     bool kill(int slot, const std::string& why);
     // Returns a moby's name for the log: its slot, class, key and place.
     std::string moby_name(int slot) const;
+    // A hit as one [mp-trace] "hit" line, only with the verbose log on.
+    void trace_hit(const char* what, const Hit& h);
 
     // Tells the despawn log that the sync removed, hid or showed the moby in `slot`: `why`, from
     // `sender`.

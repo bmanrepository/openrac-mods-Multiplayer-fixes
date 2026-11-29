@@ -227,15 +227,18 @@ bool World::hit(const Hit& h) {
 
     // A member: a hit on the host's world goes to the host (the host's world hits its own).
     if (driven_.count(h.victim) == 0) {
+        trace_hit("member hit kept here (victim not driven)", h);
         return false;
     }
 
     // A hit between two driven mobys is the host's world acting on itself: it is not sent.
     if (driven_.count(h.attacker) != 0) {
+        trace_hit("member hit dropped (attacker driven)", h);
         return true;
     }
 
     const std::uint16_t id = id_of(h.victim);
+    trace_hit(id != kNoId ? "member hit sent to host" : "member hit dropped (victim has no id)", h);
 
     // A victim with no name on the wire cannot be told to the host; the hit is still taken.
     if (id != kNoId) {
@@ -251,6 +254,29 @@ bool World::hit(const Hit& h) {
     }
 
     return true;
+}
+
+void World::trace_hit(const char* what, const Hit& h) {
+    // Built only with the verbose log on: who hit whom, with what and how hard.
+    if (!tracing()) {
+        return;
+    }
+    char text[200];
+    std::snprintf(
+        text,
+        sizeof text,
+        " mask 0x%08x damage %.2f at %.1f %.1f %.1f",
+        static_cast<unsigned>(h.mask),
+        static_cast<double>(h.damage),
+        static_cast<double>(h.position[0]),
+        static_cast<double>(h.position[1]),
+        static_cast<double>(h.position[2])
+    );
+    trace_line(
+        "hit",
+        std::string(what) + ": victim " + moby_name(h.victim) + " attacker "
+            + (h.attacker >= 0 ? moby_name(h.attacker) : std::string("none")) + text
+    );
 }
 
 }  // namespace mp

@@ -166,6 +166,11 @@ void World::handle(std::int32_t sender, const Bytes& bytes) {
 
         // Only the host, for a moby it knows, takes a member's hit.
         if (!hosting_ || !r.ok() || h.victim < 0) {
+            trace_line(
+                "hit",
+                "HIT id " + std::to_string(id) + " from " + std::to_string(sender)
+                    + " ignored (no such moby here, or not hosting)"
+            );
             return;
         }
 
@@ -182,7 +187,8 @@ void World::handle(std::int32_t sender, const Bytes& bytes) {
         // From that player's figure, the hero's class (the enemies read the attacker's class).
         const int figure = coop_.figure_of(sender);
         h.attacker = figure >= 0 ? game_.figure_slot(figure) : game_.figure_slot(-1);
-        game_.hit(h);
+        const bool posted = game_.hit(h);
+        trace_hit(posted ? "HIT from member posted" : "HIT from member NOT posted by the game", h);
         ++counts_.hits;
         ++hits_taken_;
         members_[sender].hit_ms[id] = clock_();
