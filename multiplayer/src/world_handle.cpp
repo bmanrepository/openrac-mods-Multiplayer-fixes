@@ -23,6 +23,7 @@ void World::land(std::uint16_t net, int slot) {
     loose_.insert(net);
     poses_.erase(id);
     hidden_.erase(id);
+    solid_.erase(id);
     trace_line(
         "bolts", "host's bolt net " + std::to_string(net) + " landed: runs here, " + moby_name(slot)
     );
@@ -278,6 +279,11 @@ void World::handle(std::int32_t sender, const Bytes& bytes) {
                 buffer.set_loss(world_loss_);
                 buffer.add(e.pose, sequence, time, now, false);
                 hidden_[e.id] = e.hidden;
+
+                // Solid there: made solid here in the tick (world_member.cpp).
+                if (e.solid) {
+                    solid_.insert(e.id);
+                }
                 host_ms_[e.id] = clock_();
             }
 

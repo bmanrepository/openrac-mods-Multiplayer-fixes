@@ -174,6 +174,37 @@ void World::tick_member(std::uint64_t now, const GameStatus& status) {
             );
         }
     }
+
+    make_solid();
+}
+
+void World::make_solid() {
+    // Each driven moby the host said is solid, made solid here if its collision is off: its own
+    // update, which would turn it back on, does not run here, so the partner's hits went through.
+    for (auto it = solid_.begin(); it != solid_.end();) {
+        const int slot = slot_of(*it);
+        const auto moby = mobys_.find(slot);
+
+        // Not here (yet, or any more), or not driven: kept for when it is.
+        if (moby == mobys_.end() || driven_.count(slot) == 0) {
+            ++it;
+            continue;
+        }
+
+        // Not readable now (a menu up, a disc with no moby table): tried again next tick.
+        if (game_.moby_solid(slot, moby->second.oclass) < 0) {
+            ++it;
+            continue;
+        }
+
+        // Done once: a driven moby's collision is only turned off by its own update, which does
+        // not run.
+        if (game_.moby_make_solid(slot, moby->second.oclass)) {
+            trace_line("vis", "solid by sync (the host's is) " + moby_name(slot));
+        }
+
+        it = solid_.erase(it);
+    }
 }
 
 void World::drop_own_copies() {

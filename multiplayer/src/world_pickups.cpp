@@ -112,6 +112,7 @@ bool World::collect(int slot) {
             loose_.erase(it->first);
             poses_.erase(id);
             hidden_.erase(id);
+            solid_.erase(id);
             driven_.erase(slot);
             net_slot_.erase(it);
             break;

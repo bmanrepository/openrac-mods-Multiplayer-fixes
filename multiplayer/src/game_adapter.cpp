@@ -29,6 +29,7 @@ struct ProgressDisc {
     const char* unlock_planet;    // The symbol of the game's UnlockPlanet.
     openrac::gaddr planet_order;  // The order of unlocking (gGalaxyList).
     openrac::gaddr item_banners;  // GiveItem's banner words.
+    openrac::gaddr moby_array;    // The word holding the level's moby array's address.
 };
 
 // One row for each disc version the progress places are known for.
@@ -40,7 +41,8 @@ constexpr ProgressDisc kProgressDiscs[] = {
      "func_L00_002618D8",
      "func_L00_00261848",
      0x0013D618u,
-     0x001B06C0u},
+     0x001B06C0u,
+     0x00160018u},
     {"ntsc",
      0x0013D4C0u,
      0x0014BEC0u,
@@ -48,7 +50,8 @@ constexpr ProgressDisc kProgressDiscs[] = {
      "FUN_L00_00260860",
      "FUN_L00_002607d0",
      0x0013D510u,
-     0x001B0340u},
+     0x001B0340u,
+     0x0015FF18u},
 };
 
 // GiveItem's table: this many items, then as many again for an item already had.
@@ -360,6 +363,66 @@ bool ModGame::moby_kill(int slot) {
 
 bool ModGame::moby_hide(int slot, bool hidden) {
     return mod_.moby_hide(slot, hidden);
+}
+
+namespace {
+
+// A moby in the game's memory (rac1-decomp's struct Moby, 0x100 bytes): its class header at +0x24,
+// its collision at +0x94 (0: none; the collision queries pass over it), its class number at +0xA6.
+// The class header keeps the class's collision at +0x10, which the game copies to the moby.
+constexpr openrac::gaddr kMobyBytes = 0x100u;
+constexpr openrac::gaddr kMobyClassHeader = 0x24u;
+constexpr openrac::gaddr kMobyCollision = 0x94u;
+constexpr openrac::gaddr kMobyClass = 0xA6u;
+constexpr openrac::gaddr kClassCollision = 0x10u;
+
+}  // namespace
+
+openrac::gaddr ModGame::moby_address(int slot, int oclass) {
+    const ProgressDisc* disc = progress_disc();
+
+    // Only with the player in a level: under a menu the game may have another moby array up.
+    if (disc == nullptr || slot < 0 || mod_.play_status().phase != mp::kPhasePlaying) {
+        return 0;
+    }
+
+    const openrac::Memory memory = mod_.memory();
+    const auto base = memory.read<std::uint32_t>(mod_.relocate(disc->moby_array));
+    const openrac::gaddr moby = base + static_cast<openrac::gaddr>(slot) * kMobyBytes;
+
+    // The slot must hold the moby the listing named: its class, read back.
+    if (base == 0
+        || static_cast<int>(memory.read<std::int16_t>(moby + kMobyClass)) != oclass) {
+        return 0;
+    }
+
+    return moby;
+}
+
+int ModGame::moby_solid(int slot, int oclass) {
+    const openrac::gaddr moby = moby_address(slot, oclass);
+    return moby == 0 ? -1 : (mod_.memory().read<std::uint32_t>(moby + kMobyCollision) != 0 ? 1 : 0);
+}
+
+bool ModGame::moby_make_solid(int slot, int oclass) {
+    const openrac::gaddr moby = moby_address(slot, oclass);
+    const openrac::Memory memory = mod_.memory();
+
+    // Not that moby, or already solid: nothing to do.
+    if (moby == 0 || memory.read<std::uint32_t>(moby + kMobyCollision) != 0) {
+        return false;
+    }
+
+    const auto header = memory.read<std::uint32_t>(moby + kMobyClassHeader);
+    const auto collision = header != 0 ? memory.read<std::uint32_t>(header + kClassCollision) : 0u;
+
+    // A class with no collision of its own has none to give.
+    if (collision == 0) {
+        return false;
+    }
+
+    memory.write<std::uint32_t>(moby + kMobyCollision, collision);
+    return true;
 }
 
 bool ModGame::moby_deletion(int slot, int& by, int& by_class, bool& by_mod) {

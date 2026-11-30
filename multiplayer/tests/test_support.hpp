@@ -742,6 +742,27 @@ struct FakeGame : mp::Game {
         }
     }
 
+    // Whether a moby is solid (its collision on), by slot: 1, 0, or not listed for not known.
+    std::map<int, int> solid;
+
+    int moby_solid(int slot, int /*oclass*/) override {
+        const auto it = solid.find(slot);
+        return it == solid.end() ? -1 : it->second;
+    }
+
+    // Makes an unsolid moby solid; false for one already solid or not known.
+    bool moby_make_solid(int slot, int /*oclass*/) override {
+        const auto it = solid.find(slot);
+
+        if (it == solid.end() || it->second != 0) {
+            return false;
+        }
+
+        it->second = 1;
+        world_calls.push_back("solid " + std::to_string(slot));
+        return true;
+    }
+
     // A moby hidden or shown (its listed flag), the deletions the game made (by slot), the camera.
     // A figure's (slot 100 + id) hidden, by id.
     std::set<int> hidden_figures;

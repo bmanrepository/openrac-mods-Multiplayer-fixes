@@ -532,6 +532,7 @@ struct WorldEntry {
     Pose pose;             // Where it is and how it is animated.
     bool hidden = false;   // Nothing draws it.
     bool loose = false;    // A bolt that landed in the host's game.
+    bool solid = false;    // Its collision is on in the host's game (hits can land on it).
 };
 
 // Returns a WORLD message for `level` with the first kWorldEntries of `entries`. `stamp` is the
@@ -1029,6 +1030,8 @@ private:
     int own_copy_of(int oclass, const float position[3]) const;
     // With the host's world here: what is left of this game's own copies of what the host spawned.
     void drop_own_copies();
+    // A member: the driven mobys the host said are solid made solid here (world_member.cpp).
+    void make_solid();
     // Member: the classes of what the host spawned, to find this game's own copies.
     std::set<int> spawn_classes_;
     // Member: the host's bolts landed there and so run here, by net id.
@@ -1044,6 +1047,8 @@ private:
     // Member: whether the host's copy of each is hidden, when the host last sent each, and the
     // newest stamp taken of each (older datagrams leave it alone).
     std::map<std::uint16_t, bool> hidden_;
+    // A member: the driven mobys the host said are solid (WorldEntry.solid), by id.
+    std::set<std::uint16_t> solid_;
     std::map<std::uint16_t, std::uint64_t> host_ms_;
     std::map<std::uint16_t, std::int64_t> stamps_;
     bool despawn_on_ = false;  // True while the despawn log is on.

@@ -40,7 +40,7 @@ Bytes encode_world(
         }
 
         // Sequence and frame saturate at one byte; animation time is in 1/255, speed in 1/32; flags
-        // are 1 hidden, 2 loose.
+        // are 1 hidden, 2 loose, 4 solid (a game that does not know 4 passes over it).
         w.u8(static_cast<std::uint8_t>(std::min<std::uint32_t>(e.pose.seq, 255)))
             .u8(static_cast<std::uint8_t>(std::min<std::uint32_t>(e.pose.frame, 255)))
             .u8(static_cast<std::uint8_t>(
@@ -49,7 +49,9 @@ Bytes encode_world(
             .u8(static_cast<std::uint8_t>(
                 std::clamp(std::lround(e.pose.anim_speed * 32.0f), 0L, 255L)
             ))
-            .u8(static_cast<std::uint8_t>((e.hidden ? 1 : 0) | (e.loose ? 2 : 0)));
+            .u8(static_cast<std::uint8_t>(
+                (e.hidden ? 1 : 0) | (e.loose ? 2 : 0) | (e.solid ? 4 : 0)
+            ));
     }
 
     return w.bytes();
@@ -99,6 +101,7 @@ bool decode_world(
         const std::uint8_t flags = r.u8();
         e.hidden = (flags & 1) != 0;
         e.loose = (flags & 2) != 0;
+        e.solid = (flags & 4) != 0;
         e.pose.level = level;
         out.push_back(e);
     }
@@ -161,6 +164,7 @@ void World::reset() {
     replays_.clear();
     loot_.clear();
     hidden_.clear();
+    solid_.clear();
     host_ms_.clear();
     stamps_.clear();
     party_dead_.clear();

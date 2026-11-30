@@ -188,6 +188,11 @@ void the_bytes_say_the_sequence_and_the_ack() {
     std::vector<mp::WorldEntry> out;
     CHECK(mp::decode_world(b, level, stamp, out, &sequence));
     CHECK(sequence == 65000 && out.size() == 1 && out[0].id == 7);
+    CHECK(!out[0].solid && !out[0].hidden);
+    // Solid goes as its own bit, beside hidden and loose.
+    e.solid = true;
+    CHECK(mp::decode_world(mp::encode_world(3, 1234, {e}, 1), level, stamp, out, &sequence));
+    CHECK(out.size() == 1 && out[0].solid && !out[0].hidden && !out[0].loose);
     // Within a datagram at its fullest, so it never falls back on the stream.
     CHECK(
         1 + 1 + 8 + 2 + 1 + mp::kWorldEntries * mp::kWorldEntryBytes + mp::kClientStateHeader

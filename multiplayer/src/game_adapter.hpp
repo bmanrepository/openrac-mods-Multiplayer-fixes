@@ -83,6 +83,10 @@ public:
 
     bool moby_hide(int slot, bool hidden) override;
 
+    int moby_solid(int slot, int oclass) override;
+
+    bool moby_make_solid(int slot, int oclass) override;
+
     bool moby_deletion(int slot, int& by, int& by_class, bool& by_mod) override;
 
     bool camera(float* xyz) override;
@@ -186,6 +190,8 @@ public:
 private:
     // This disc's progress places, null for a disc it does not know.
     const ProgressDisc* progress_disc() const;
+    // The game address of the moby in `slot` when it is of class `oclass`, else 0.
+    openrac::gaddr moby_address(int slot, int oclass);
 
     // Reads `n` bytes of game memory at `at` into `out`.
     static void read_bytes(

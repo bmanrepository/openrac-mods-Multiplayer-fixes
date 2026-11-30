@@ -597,6 +597,7 @@ void World::drop_spawned() {
         driven_.erase(slot);
         poses_.erase(static_cast<std::uint16_t>(kSpawnedId | net));
         hidden_.erase(static_cast<std::uint16_t>(kSpawnedId | net));
+        solid_.erase(static_cast<std::uint16_t>(kSpawnedId | net));
     }
 
     net_slot_.clear();
@@ -805,7 +806,10 @@ void World::send_world(std::int32_t member, Member& m, std::uint64_t now, const 
         const MobyState& moby = mobys_[p.slot];
         const bool hidden = (moby.flags & kMobyHidden) != 0;
         const bool loose = bolt_class(moby.oclass) && moby.state == kBoltHovering;
-        entries.push_back({p.id, moby.pose, hidden, loose});
+        // Solid as the host's game has it: a copy whose own update turned its collision off (a
+        // birdbot perched in the air) is made solid there once it is solid here.
+        const bool solid = game_.moby_solid(p.slot, moby.oclass) == 1;
+        entries.push_back({p.id, moby.pose, hidden, loose, solid});
     }
 
     m.world_ms = now;

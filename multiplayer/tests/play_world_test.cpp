@@ -158,6 +158,51 @@ void the_world_is_the_hosts() {
     CHECK(member.game.moby_slot(2) == 2 && member.game.moby_slot(1) == -1);
 }
 
+// An enemy whose own update turned its collision off where it waited (a birdbot perched in the
+// air) and on when it woke: in the member's game, which does not run that update, it is made solid
+// once the host's is, so the member's hits land on it; one the host's game does not know is left.
+void the_hosts_solid_mobys_are_solid_here() {
+    Player host(1), member(2);
+    const std::vector<mp::Member> both = {{1, "P1"}, {2, "P2"}};
+    host.session.handle(info(both));
+    member.session.handle(info(both));
+    host.coop.choose({}, "New game");
+    CHECK(start_ready(host));
+    route({&host, &member});
+    tick({&host, &member}, 16);
+    const std::uint32_t runs = mp::kMobyUpdates | mp::kMobyPlaced | mp::kMobyCreature;
+
+    // Both games hold two enemies near the member, their collision off in both.
+    for (Player* p : {&host, &member}) {
+        p->game.now = {mp::kPhasePlaying, 0, 2};
+        p->game.level = {moby(0, 0, 459, runs, 10.0f), moby(1, 1, 459, runs, 14.0f)};
+        p->game.solid = {{0, 0}, {1, 0}};
+    }
+
+    member.game.hero_pose.position[0] = 12.0f;
+
+    // A second with neither solid in the host's game: neither is made solid here.
+    for (int i = 0; i < 10; ++i) {
+        tick({&host, &member}, 50);
+    }
+
+    CHECK((member.game.drives == std::set<int>{0, 1}));
+    CHECK(member.game.solid[0] == 0 && member.game.solid[1] == 0);
+
+    // The first wakes in the host's game (its collision on) and flies down: solid here too.
+    host.game.solid[0] = 1;
+    host.game.level[0].pose.position[2] -= 5.0f;
+
+    for (int i = 0; i < 10; ++i) {
+        tick({&host, &member}, 50);
+    }
+
+    CHECK(member.game.solid[0] == 1 && member.game.solid[1] == 0);
+    CHECK(
+        std::count(member.game.world_calls.begin(), member.game.world_calls.end(), "solid 0") == 1
+    );
+}
+
 // An enemy the host's game hides (its update: one waiting to appear) is hidden in the member's,
 // whose game does not run that update, and shown with the host's; one the host has not sent is held
 // as it is (a missing snapshot changes nothing).
@@ -763,6 +808,7 @@ void run_world_tests() {
     world_bytes();
     the_world_is_the_hosts();
     the_hosts_hidden_mobys_are_hidden_here();
+    the_hosts_solid_mobys_are_solid_here();
     the_despawn_log_says_who_and_why();
     the_world_logs_its_despawns();
     the_verbose_log_traces_a_pause();

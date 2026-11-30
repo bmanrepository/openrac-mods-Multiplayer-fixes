@@ -466,6 +466,15 @@ public:
     // MobyDeletion: by, by_class, by_mod, oclass); where the camera is. False for none.
     virtual bool moby_hide(int /*slot*/, bool /*hidden*/) { return false; }
 
+    // Whether the moby in `slot` (of class `oclass`) is solid in this game, its collision on: 1
+    // yes, 0 no, -1 not known (a disc this mod has no moby table for, or not that moby there).
+    virtual int moby_solid(int /*slot*/, int /*oclass*/) { return -1; }
+
+    // Turns the collision of the moby in `slot` (of class `oclass`) back on, its class's own, when
+    // it is off: a copy whose own update turned it off and never runs to turn it back on. True
+    // when it changed.
+    virtual bool moby_make_solid(int /*slot*/, int /*oclass*/) { return false; }
+
     virtual bool moby_deletion(int /*slot*/, int& /*by*/, int& /*by_class*/, bool& /*by_mod*/) {
         return false;
     }
