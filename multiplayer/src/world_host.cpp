@@ -10,6 +10,7 @@
 #include <cstring>
 #include <utility>
 
+#include "effects.hpp"
 #include "world.hpp"
 #include "world_util.hpp"
 
@@ -766,7 +767,8 @@ void World::send_world(std::int32_t member, Member& m, std::uint64_t now, const 
         // Ahead is within 60 degrees of where the player faces (a cosine above 0.5).
         sight.ahead = d > 0.0f && (dx * std::cos(yaw) + dy * std::sin(yaw)) / d > 0.5f;
         sight.hit = m.hit_ms.count(id) != 0;
-        sight.flying = bolt_class(moby.oclass) && !loose;
+        // A bolt in flight, a shot or debris: there for a moment, so wanted at once.
+        sight.flying = (bolt_class(moby.oclass) && !loose) || effect_class(moby.oclass);
         sight.hidden = hidden;
         const float weight = world_weight(sight);
         t.priority += weight * since / kWorldBaseMs;
@@ -865,8 +867,9 @@ void World::send_world(std::int32_t member, Member& m, std::uint64_t now, const 
 }
 
 void World::tick_host(std::uint64_t now, const GameStatus& status) {
-    // The spawned mobys that count: creatures and bolts, never a figure (class 0), nor a scene's
-    // actor (each game playing the scene makes its own: coop_scenes.cpp).
+    // The spawned mobys that count: creatures, bolts, loot, and enemies' shots and debris
+    // (effects.hpp); never a figure (class 0), nor a scene's actor (each game playing the scene
+    // makes its own: coop_scenes.cpp).
     std::set<int> seen;
 
     // Each moby of this tick is a candidate to share as a spawned one.
@@ -874,9 +877,10 @@ void World::tick_host(std::uint64_t now, const GameStatus& status) {
         const bool made = moby.key < 0 || once_dead_keys_.count(moby.key) != 0;
         const bool counts = made && moby.oclass != 0 && (moby.flags & kMobyScene) == 0
                             && ((moby.flags & kMobyCreature) != 0 || bolt_class(moby.oclass)
-                                || loot_class(moby.oclass) || spawned_bolt_class(moby.oclass));
+                                || loot_class(moby.oclass) || spawned_bolt_class(moby.oclass)
+                                || effect_class(moby.oclass));
 
-        // Only creatures, bolts and loot that the game made count.
+        // Only creatures, bolts, loot, shots and debris that the game made count.
         if (!counts) {
             continue;
         }

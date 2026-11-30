@@ -320,6 +320,48 @@ void a_figure_stands_on_its_platform() {
     CHECK(std::fabs(shown.position[2] - (host.game.level[0].pose.position[2] + 0.5f)) < 0.01f);
 }
 
+// What an enemy of the host's fires, and the parts a dying one throws off, show in the member's
+// game (made there and driven); a crate's fragments, which each game makes itself, do not go.
+void the_hosts_shots_and_debris_show_here() {
+    Player host(1), member(2);
+    const std::vector<mp::Member> both = {{1, "P1"}, {2, "P2"}};
+    host.session.handle(info(both));
+    member.session.handle(info(both));
+    host.coop.choose({}, "New game");
+    CHECK(start_ready(host));
+    route({&host, &member});
+    tick({&host, &member}, 16);
+    const std::uint32_t runs = mp::kMobyUpdates | mp::kMobyPlaced | mp::kMobyCreature;
+
+    for (Player* p : {&host, &member}) {
+        p->game.now = {mp::kPhasePlaying, 0, 2};
+        p->game.level = {moby(0, 0, 459, runs, 10.0f)};
+    }
+
+    member.game.hero_pose.position[0] = 12.0f;
+
+    for (int i = 0; i < 10; ++i) {
+        tick({&host, &member}, 50);
+    }
+
+    // The host's birdbot fires (722), a part flies off a dying peckbot (1747) and a crate breaks
+    // into fragments (357).
+    for (const int oclass : {722, 1747, 357}) {
+        mp::MobyState m = moby(300 + oclass % 100, -1, oclass, mp::kMobyUpdates, 11.0f);
+        host.game.level.push_back(m);
+    }
+
+    for (int i = 0; i < 10; ++i) {
+        tick({&host, &member}, 50);
+    }
+
+    const auto calls = [&](const std::string& call) {
+        return std::count(member.game.world_calls.begin(), member.game.world_calls.end(), call);
+    };
+    CHECK(calls("spawn 722") == 1 && calls("spawn 1747") == 1 && calls("spawn 357") == 0);
+    CHECK(member.world.spawned() == 2);
+}
+
 // An enemy the host's game hides (its update: one waiting to appear) is hidden in the member's,
 // whose game does not run that update, and shown with the host's; one the host has not sent is held
 // as it is (a missing snapshot changes nothing).
@@ -928,6 +970,7 @@ void run_world_tests() {
     the_hosts_solid_mobys_are_solid_here();
     a_members_crank_turns_the_hosts();
     a_figure_stands_on_its_platform();
+    the_hosts_shots_and_debris_show_here();
     the_despawn_log_says_who_and_why();
     the_world_logs_its_despawns();
     the_verbose_log_traces_a_pause();
