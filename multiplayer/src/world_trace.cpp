@@ -313,8 +313,10 @@ void World::trace_tick(std::uint64_t now) {
         );
     }
 
-    // Gone from the listing (its cause, in a party, is the despawn line's).
-    for (const auto& [slot, m] : traced_.listed) {
+    // Gone from the listing (its cause, in a party, is the despawn line's). A listing with nothing
+    // in it (a load) says nothing went: what was seen is kept below, and logging it gone each tick
+    // of the load filled the verbose log's every line for seconds.
+    for (const auto& [slot, m] : listed.empty() ? decltype(traced_.listed){} : traced_.listed) {
         const auto now_at = listed.find(slot);
 
         // A moby that is gone, or whose slot another moby now has, is logged; a dead one was logged

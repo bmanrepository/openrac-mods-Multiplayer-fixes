@@ -17,7 +17,7 @@ endif()
 # The co-op's and the shared world's sources, split by area (coop.hpp, world.hpp); the tests build them too.
 set(MULTIPLAYER_COOP_SOURCES src/coop.cpp src/coop_travel.cpp src/coop_figures.cpp src/coop_shots.cpp src/nametags.cpp
                              src/coop_join.cpp src/coop_leave.cpp src/coop_wait.cpp src/cosave.cpp)
-set(MULTIPLAYER_WORLD_SOURCES src/world.cpp src/world_pickups.cpp src/world_host.cpp src/world_member.cpp
+set(MULTIPLAYER_WORLD_SOURCES src/world.cpp src/world_pickups.cpp src/world_crank.cpp src/world_host.cpp src/world_member.cpp
                               src/world_handle.cpp src/world_gate.cpp src/world_hold.cpp)
 
 # The play test's files: main and one file of tests per area, sharing tests/test_support.hpp.

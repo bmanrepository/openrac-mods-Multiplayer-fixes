@@ -198,7 +198,8 @@ enum class WorldKind : std::uint8_t {
     kRevive = kind::kRevive,
     kRestore = kind::kRestore,
     kHold = kind::kHold,
-    kRelease = kind::kRelease
+    kRelease = kind::kRelease,
+    kCrank = kind::kCrank
 };
 
 // What every member keeps of the host's world, for one of them to carry on from (migrate.hpp):
@@ -839,6 +840,11 @@ private:
     void claim_dig(std::int32_t member, int level, int key);
     // Host: the members' breaks heard since the last listing, done here.
     void take_broke();
+    // Bolt cranks (world_crank.cpp): this game's hero's turn told to the others, and theirs
+    // written into this game's copy.
+    void tick_cranks(std::uint64_t now);
+    void send_crank(int key, const CrankState& c);
+    void take_crank(std::int32_t sender, Reader& r);
     // Member: what the host spawned, gone (RESET).
     void drop_spawned();
     // Host: a member's claim of a bolt, by its id (a key, or kSpawnedId | a net id).
@@ -1049,6 +1055,11 @@ private:
     std::map<std::uint16_t, bool> hidden_;
     // A member: the driven mobys the host said are solid (WorldEntry.solid), by id.
     std::set<std::uint16_t> solid_;
+    // Cranks (world_crank.cpp): the keys this game's own hero turns, the ones turned for another
+    // player (key: when the last word came), and when the last turn went out.
+    std::set<int> crank_turning_;
+    std::map<int, std::uint64_t> crank_remote_;
+    std::uint64_t crank_sent_ms_ = 0;
     std::map<std::uint16_t, std::uint64_t> host_ms_;
     std::map<std::uint16_t, std::int64_t> stamps_;
     bool despawn_on_ = false;  // True while the despawn log is on.

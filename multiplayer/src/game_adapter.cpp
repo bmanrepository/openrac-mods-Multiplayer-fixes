@@ -375,6 +375,11 @@ constexpr openrac::gaddr kMobyClassHeader = 0x24u;
 constexpr openrac::gaddr kMobyCollision = 0x94u;
 constexpr openrac::gaddr kMobyClass = 0xA6u;
 constexpr openrac::gaddr kClassCollision = 0x10u;
+// Its state byte at +0x20, its heading at +0x48 (rotation's z), its own variables at +0x78. A bolt
+// crank keeps how far it is turned in the first word of its variables.
+constexpr openrac::gaddr kMobyState = 0x20u;
+constexpr openrac::gaddr kMobyYaw = 0x48u;
+constexpr openrac::gaddr kMobyVars = 0x78u;
 
 }  // namespace
 
@@ -402,6 +407,38 @@ openrac::gaddr ModGame::moby_address(int slot, int oclass) {
 int ModGame::moby_solid(int slot, int oclass) {
     const openrac::gaddr moby = moby_address(slot, oclass);
     return moby == 0 ? -1 : (mod_.memory().read<std::uint32_t>(moby + kMobyCollision) != 0 ? 1 : 0);
+}
+
+bool ModGame::crank_read(int slot, int oclass, mp::CrankState& out) {
+    const openrac::gaddr moby = moby_address(slot, oclass);
+    const openrac::Memory memory = mod_.memory();
+    const auto vars = moby != 0 ? memory.read<std::uint32_t>(moby + kMobyVars) : 0u;
+
+    // A crank with no variables (one the level left bare) has nothing to read.
+    if (vars == 0) {
+        return false;
+    }
+
+    out.state = memory.read<std::uint8_t>(moby + kMobyState);
+    out.progress = memory.read<float>(vars);
+    out.yaw = memory.read<float>(moby + kMobyYaw);
+    return true;
+}
+
+bool ModGame::crank_write(int slot, int oclass, const mp::CrankState& in) {
+    const openrac::gaddr moby = moby_address(slot, oclass);
+    const openrac::Memory memory = mod_.memory();
+    const auto vars = moby != 0 ? memory.read<std::uint32_t>(moby + kMobyVars) : 0u;
+
+    // As above: no variables, nothing to write.
+    if (vars == 0) {
+        return false;
+    }
+
+    memory.write<std::uint8_t>(moby + kMobyState, in.state);
+    memory.write<float>(vars, in.progress);
+    memory.write<float>(moby + kMobyYaw, in.yaw);
+    return true;
 }
 
 bool ModGame::moby_make_solid(int slot, int oclass) {

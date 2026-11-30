@@ -382,6 +382,13 @@ constexpr std::uint32_t kMobyScene = 0x20;    // An actor of the scene playing (
 constexpr std::uint32_t kMobyHidden = 0x40;   // Hidden from drawing (documented)
 constexpr std::uint32_t kMobyDrawn = 0x80;    // Drawn in the last frame (documented)
 
+// A bolt crank's state, how far it is turned and its heading (Game::crank_read).
+struct CrankState {
+    std::uint8_t state = 0;
+    float progress = 0;
+    float yaw = 0;
+};
+
 // A hit (the SDK's openrac_hit): victim and attacker by slot (-1 none).
 struct Hit {
     int victim = -1;
@@ -465,6 +472,14 @@ public:
     // A moby hidden from drawing or shown again; the game's last deletion of a slot (despawn.hpp's
     // MobyDeletion: by, by_class, by_mod, oclass); where the camera is. False for none.
     virtual bool moby_hide(int /*slot*/, bool /*hidden*/) { return false; }
+
+    // A bolt crank as the game has it (rac1-decomp's bolt_crank_update): its state (3 while a hero
+    // turns it, 4 and 5 once turned), how far it is turned (0 to 1: what it opens reads this) and
+    // its heading. False for a disc this mod has no moby table for, or not that moby there.
+    virtual bool crank_read(int /*slot*/, int /*oclass*/, CrankState& /*out*/) { return false; }
+    virtual bool crank_write(int /*slot*/, int /*oclass*/, const CrankState& /*in*/) {
+        return false;
+    }
 
     // Whether the moby in `slot` (of class `oclass`) is solid in this game, its collision on: 1
     // yes, 0 no, -1 not known (a disc this mod has no moby table for, or not that moby there).

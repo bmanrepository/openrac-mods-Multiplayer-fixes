@@ -742,6 +742,31 @@ struct FakeGame : mp::Game {
         }
     }
 
+    // Bolt cranks, by slot: their state, how far turned, heading.
+    std::map<int, mp::CrankState> cranks;
+
+    bool crank_read(int slot, int /*oclass*/, mp::CrankState& out) override {
+        const auto it = cranks.find(slot);
+
+        if (it == cranks.end()) {
+            return false;
+        }
+
+        out = it->second;
+        return true;
+    }
+
+    bool crank_write(int slot, int /*oclass*/, const mp::CrankState& in) override {
+        const auto it = cranks.find(slot);
+
+        if (it == cranks.end()) {
+            return false;
+        }
+
+        it->second = in;
+        return true;
+    }
+
     // Whether a moby is solid (its collision on), by slot: 1, 0, or not listed for not known.
     std::map<int, int> solid;
 

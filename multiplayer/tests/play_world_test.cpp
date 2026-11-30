@@ -203,6 +203,76 @@ void the_hosts_solid_mobys_are_solid_here() {
     );
 }
 
+// A bolt crank is each game's own, but what it opens is the host's and reads the crank: a member's
+// turn turns the host's copy (driven while it lasts), so what it opens moves; fully turned, the
+// copy is let go to finish as a turned crank does. The host's own turn turns the member's copy.
+void a_members_crank_turns_the_hosts() {
+    Player host(1), member(2);
+    const std::vector<mp::Member> both = {{1, "P1"}, {2, "P2"}};
+    host.session.handle(info(both));
+    member.session.handle(info(both));
+    host.coop.choose({}, "New game");
+    CHECK(start_ready(host));
+    route({&host, &member});
+    tick({&host, &member}, 16);
+    const std::uint32_t runs = mp::kMobyUpdates | mp::kMobyPlaced;
+
+    // Both games hold the same crank (key 4), waiting.
+    for (Player* p : {&host, &member}) {
+        p->game.now = {mp::kPhasePlaying, 0, 2};
+        p->game.level = {moby(4, 4, 280, runs, 10.0f)};
+        p->game.cranks = {{4, {1, 0.0f, 0.0f}}};
+    }
+
+    member.game.hero_pose.position[0] = 12.0f;
+
+    for (int i = 0; i < 10; ++i) {
+        tick({&host, &member}, 50);
+    }
+
+    // Neither game drives it: each runs its own.
+    CHECK(host.game.drives.count(4) == 0 && member.game.drives.count(4) == 0);
+
+    // The member's hero turns it half way.
+    member.game.cranks[4] = {3, 0.5f, 1.0f};
+
+    for (int i = 0; i < 5; ++i) {
+        tick({&host, &member}, 50);
+    }
+
+    CHECK(host.game.drives.count(4) == 1);
+    CHECK(host.game.cranks[4].state == 3 && host.game.cranks[4].progress == 0.5f);
+    CHECK(host.game.cranks[4].yaw == 1.0f);
+
+    // Fully turned: the member's crank lowers; the host's is let go to do the same.
+    member.game.cranks[4] = {4, 1.0f, 2.0f};
+
+    for (int i = 0; i < 5; ++i) {
+        tick({&host, &member}, 50);
+    }
+
+    CHECK(host.game.drives.count(4) == 0);
+    CHECK(host.game.cranks[4].state == 4 && host.game.cranks[4].progress == 1.0f);
+
+    // The host's hero turns another go of it: the member's copy follows, and is let go when the
+    // host's words stop.
+    host.game.cranks[4] = {3, 0.25f, 0.5f};
+    member.game.cranks[4] = {1, 0.0f, 0.0f};
+
+    for (int i = 0; i < 5; ++i) {
+        tick({&host, &member}, 50);
+    }
+
+    CHECK(member.game.drives.count(4) == 1 && member.game.cranks[4].progress == 0.25f);
+    host.game.cranks[4] = {1, 0.25f, 0.5f};
+
+    for (int i = 0; i < 5; ++i) {
+        tick({&host, &member}, 50);
+    }
+
+    CHECK(member.game.drives.count(4) == 0 && member.game.cranks[4].state == 1);
+}
+
 // An enemy the host's game hides (its update: one waiting to appear) is hidden in the member's,
 // whose game does not run that update, and shown with the host's; one the host has not sent is held
 // as it is (a missing snapshot changes nothing).
@@ -809,6 +879,7 @@ void run_world_tests() {
     the_world_is_the_hosts();
     the_hosts_hidden_mobys_are_hidden_here();
     the_hosts_solid_mobys_are_solid_here();
+    a_members_crank_turns_the_hosts();
     the_despawn_log_says_who_and_why();
     the_world_logs_its_despawns();
     the_verbose_log_traces_a_pause();

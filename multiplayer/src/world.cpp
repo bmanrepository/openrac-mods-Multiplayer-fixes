@@ -165,6 +165,8 @@ void World::reset() {
     loot_.clear();
     hidden_.clear();
     solid_.clear();
+    crank_turning_.clear();
+    crank_remote_.clear();
     host_ms_.clear();
     stamps_.clear();
     party_dead_.clear();
@@ -413,6 +415,7 @@ void World::tick_world(std::uint64_t now) {
     }
 
     remade_ = false;
+    tick_cranks(now);
 
     // The party arriving after a ship travel: nothing of the host's world goes out until all are
     // in (coop.hpp), what it learns meanwhile (the level's own dead) goes with the DEAD each member

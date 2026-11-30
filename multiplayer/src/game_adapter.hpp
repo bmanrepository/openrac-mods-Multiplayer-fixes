@@ -85,6 +85,10 @@ public:
 
     int moby_solid(int slot, int oclass) override;
 
+    bool crank_read(int slot, int oclass, mp::CrankState& out) override;
+
+    bool crank_write(int slot, int oclass, const mp::CrankState& in) override;
+
     bool moby_make_solid(int slot, int oclass) override;
 
     bool moby_deletion(int slot, int& by, int& by_class, bool& by_mod) override;
