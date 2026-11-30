@@ -6,6 +6,7 @@
 #include "game_adapter.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <ctime>
 
@@ -30,6 +31,7 @@ struct ProgressDisc {
     openrac::gaddr planet_order;  // The order of unlocking (gGalaxyList).
     openrac::gaddr item_banners;  // GiveItem's banner words.
     openrac::gaddr moby_array;    // The word holding the level's moby array's address.
+    openrac::gaddr hero;          // The hero (g_hero).
 };
 
 // One row for each disc version the progress places are known for.
@@ -42,7 +44,8 @@ constexpr ProgressDisc kProgressDiscs[] = {
      "func_L00_00261848",
      0x0013D618u,
      0x001B06C0u,
-     0x00160018u},
+     0x00160018u,
+     0x0013F450u},
     {"ntsc",
      0x0013D4C0u,
      0x0014BEC0u,
@@ -51,7 +54,8 @@ constexpr ProgressDisc kProgressDiscs[] = {
      "FUN_L00_002607d0",
      0x0013D510u,
      0x001B0340u,
-     0x0015FF18u},
+     0x0015FF18u,
+     0x0013F350u},
 };
 
 // GiveItem's table: this many items, then as many again for an item already had.
@@ -354,7 +358,7 @@ bool ModGame::moby_drive(int slot, bool on) {
 }
 
 bool ModGame::moby_pose(int slot, const mp::Pose& pose) {
-    return mod_.moby_pose(slot, moby_of(pose));
+    return pose_carrying(slot, pose);
 }
 
 bool ModGame::moby_kill(int slot) {
@@ -395,9 +399,10 @@ openrac::gaddr ModGame::moby_address(int slot, int oclass) {
     const auto base = memory.read<std::uint32_t>(mod_.relocate(disc->moby_array));
     const openrac::gaddr moby = base + static_cast<openrac::gaddr>(slot) * kMobyBytes;
 
-    // The slot must hold the moby the listing named: its class, read back.
+    // The slot must hold the moby the listing named: its class, read back (-1: any class, for a
+    // slot the port has just answered for).
     if (base == 0
-        || static_cast<int>(memory.read<std::int16_t>(moby + kMobyClass)) != oclass) {
+        || (oclass >= 0 && static_cast<int>(memory.read<std::int16_t>(moby + kMobyClass)) != oclass)) {
         return 0;
     }
 
@@ -407,6 +412,111 @@ openrac::gaddr ModGame::moby_address(int slot, int oclass) {
 int ModGame::moby_solid(int slot, int oclass) {
     const openrac::gaddr moby = moby_address(slot, oclass);
     return moby == 0 ? -1 : (mod_.memory().read<std::uint32_t>(moby + kMobyCollision) != 0 ? 1 : 0);
+}
+
+namespace {
+
+// A moving platform (rac1-decomp's get_moby_pvars_link: flag 0x20, the word at its variables +8)
+// keeps how it moved this frame where its update writes it (update_entity_matrix): the turn, as
+// angles, at +0x00 and the step at +0x10. The game moves a hero standing on it by those. A driven
+// moby's update does not run, so they stayed as they were when it was first driven: the hero on a
+// member's copy was not carried (and slid off), or was pushed on by a step it no longer took.
+constexpr std::uint16_t kMobyCarries = 0x20;
+constexpr openrac::gaddr kMobyFlags = 0x34u;
+constexpr openrac::gaddr kMobyPosition = 0x10u;
+constexpr openrac::gaddr kMobyRotation = 0x40u;
+constexpr openrac::gaddr kCarryTurn = 0x00u;
+constexpr openrac::gaddr kCarryStep = 0x10u;
+// A step longer than this (a moby put somewhere, not moved) carries nobody.
+constexpr float kCarryMaxStep = 3.0f;
+
+// `a` - `b` as an angle between -pi and pi.
+float turn_between(float a, float b) {
+    constexpr float kPi = 3.14159265f;
+    float d = std::fmod(a - b, 2.0f * kPi);
+    d = d > kPi ? d - 2.0f * kPi : (d < -kPi ? d + 2.0f * kPi : d);
+    return d;
+}
+
+}  // namespace
+
+bool ModGame::pose_carrying(int slot, const mp::Pose& pose) {
+    const openrac::gaddr moby = moby_address(slot, -1);
+    const openrac::Memory memory = mod_.memory();
+    openrac::gaddr carry = 0;
+    float was_at[3] = {0, 0, 0};
+    float was_turned[3] = {0, 0, 0};
+
+    // A moby that carries what stands on it: where it was before it is put in this pose.
+    if (moby != 0 && (memory.read<std::uint16_t>(moby + kMobyFlags) & kMobyCarries) != 0) {
+        const auto vars = memory.read<std::uint32_t>(moby + kMobyVars);
+        carry = vars != 0 ? memory.read<std::uint32_t>(vars + 8) : 0u;
+
+        for (openrac::gaddr i = 0; carry != 0 && i < 3; ++i) {
+            was_at[i] = memory.read<float>(moby + kMobyPosition + 4 * i);
+            was_turned[i] = memory.read<float>(moby + kMobyRotation + 4 * i);
+        }
+    }
+
+    const bool posed = mod_.moby_pose(slot, moby_of(pose));
+
+    // The step and turn it took, written where its own update would: a hero on it moves with it.
+    if (posed && carry != 0) {
+        float step[3];
+        float turn[3];
+        float length2 = 0;
+
+        for (openrac::gaddr i = 0; i < 3; ++i) {
+            step[i] = memory.read<float>(moby + kMobyPosition + 4 * i) - was_at[i];
+            turn[i] = turn_between(memory.read<float>(moby + kMobyRotation + 4 * i), was_turned[i]);
+            length2 += step[i] * step[i];
+        }
+
+        const bool jumped = !(length2 <= kCarryMaxStep * kCarryMaxStep);
+
+        for (openrac::gaddr i = 0; i < 3; ++i) {
+            memory.write<float>(carry + kCarryStep + 4 * i, jumped ? 0.0f : step[i]);
+            memory.write<float>(carry + kCarryTurn + 4 * i, jumped ? 0.0f : turn[i]);
+        }
+
+        memory.write<float>(carry + kCarryStep + 12, 0.0f);
+        memory.write<float>(carry + kCarryTurn + 12, 0.0f);
+    }
+
+    return posed;
+}
+
+int ModGame::hero_ground_slot() {
+    // The hero's ground moby (rac1-decomp's Hero.ground_moby, +0x2FC): 0 for the level's ground.
+    constexpr openrac::gaddr kHeroGroundMoby = 0x2FCu;
+    const ProgressDisc* disc = progress_disc();
+
+    // Only with the player in a level, on a disc this mod knows.
+    if (disc == nullptr || mod_.play_status().phase != mp::kPhasePlaying) {
+        return -1;
+    }
+
+    const auto moby =
+        mod_.memory().read<std::uint32_t>(mod_.relocate(disc->hero) + kHeroGroundMoby);
+    return moby != 0 ? mod_.moby_slot_of(moby) : -1;
+}
+
+bool ModGame::moby_place(int slot, int oclass, float* at, float& yaw) {
+    const openrac::gaddr moby = moby_address(slot, oclass);
+
+    // Not that moby there.
+    if (moby == 0) {
+        return false;
+    }
+
+    const openrac::Memory memory = mod_.memory();
+
+    for (openrac::gaddr i = 0; i < 3; ++i) {
+        at[i] = memory.read<float>(moby + kMobyPosition + 4 * i);
+    }
+
+    yaw = memory.read<float>(moby + kMobyYaw);
+    return true;
 }
 
 bool ModGame::crank_read(int slot, int oclass, mp::CrankState& out) {

@@ -31,8 +31,15 @@ void Coop::on_pose(std::int32_t sender, const Bytes& bytes) {
             return;
         }
 
-        // Its word on WORLD is for this game alone.
-        relay_[m.owner] = m.world_ack ? Bytes(bytes.begin(), bytes.end() - kPoseAckBytes) : bytes;
+        // Its word on WORLD is for this game alone: the pose goes on without it. Written again,
+        // not cut: the ack is not the pose's last bytes once a scale or a ground follows it.
+        if (m.world_ack) {
+            PoseMessage passed = m;
+            passed.world_ack = false;
+            relay_[m.owner] = encode_pose(passed);
+        } else {
+            relay_[m.owner] = bytes;
+        }
 
         // Only a pose that carries a word on WORLD gives the host one.
         if (m.world_ack) {
@@ -236,6 +243,11 @@ void Coop::send_pose(std::uint64_t now, const GameStatus& status) {
         return;
     }
 
+    // Standing on a moby of the level's: where on it goes too.
+    if (ground_relate_) {
+        ground_relate_(m.pose);
+    }
+
     // A new level, the level again, or a step no run makes: the others put the figure there.
     m.teleport = !pose_sent_ || status.loads != pose_loads_ || m.pose.level != last_pose_.level
                  || step(m.pose, last_pose_) > kSnapDistance;
@@ -411,6 +423,11 @@ void Coop::show_remotes(std::uint64_t now, const GameStatus& status) {
             for (std::uint32_t i = 0; i < pose.held_count && i < kHeldMax; ++i) {
                 pose.held[i].flags |= kHeldHidden;
             }
+        }
+
+        // Standing on a moby of the level's: on this game's copy of it.
+        if (ground_place_) {
+            ground_place_(pose);
         }
 
         // The game says false for a figure that is gone; a new one is made later.

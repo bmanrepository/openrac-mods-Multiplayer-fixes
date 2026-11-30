@@ -82,6 +82,9 @@ constexpr std::uint8_t kWireAirborne = 0x10;
 // The pose ends with its scale (4 bytes, after the world's ack): without it a peer's figure kept
 // the scale the hero had when it was made, a wide Ratchet after Go to host.
 constexpr std::uint8_t kWireScale = 0x20;
+// The pose ends with what it stands on (Pose.ground_key, after the scale): key u16, where on it
+// (3 x f32) and the heading less its (f32).
+constexpr std::uint8_t kWireGround = 0x40;
 
 // A piece a Ratchet wears or holds (the SDK's openrac_held_piece): the game's slot and which of
 // its mobys, the item, the moby's class, the body's joint it follows, kHeld* flags, where a loose
@@ -123,6 +126,15 @@ struct Pose {
     float rotation[3] = {0, 0, 0};
     // The figure's scale; 0 keeps the one it has.
     float scale = 0;
+    // What it stands on, when that is a moby the level placed (a moving platform): its key (-1:
+    // the level's own ground, or nothing), and where on it the figure stands, in its frame (turned
+    // by its heading), and the figure's heading less its. A game that has that moby puts the figure
+    // on its own copy of it: each game shows a moving platform at its own time, a member's up to
+    // a few tenths of a second behind the host's, and a figure placed by the world's coordinates
+    // stood in or above it.
+    std::int32_t ground_key = -1;
+    float ground_at[3] = {0, 0, 0};
+    float ground_yaw = 0;
     // Its velocity, in units a second.
     float velocity[3] = {0, 0, 0};
     // The game's state and health for it, and the item it holds (-1 for none).
@@ -169,6 +181,7 @@ constexpr std::size_t kPoseBytes = 65;  // The fixed part of a pose.
 // The world's ack at the end of a pose: the newest sequence (2 bytes) and the bits (4).
 constexpr std::size_t kPoseAckBytes = 6;
 constexpr std::size_t kPoseScaleBytes = 4;
+constexpr std::size_t kPoseGroundBytes = 18;
 
 // Returns the bytes of a POSE message: kPoseBytes, then the pieces, the ack when there is one and
 // the scale when the figure has one.

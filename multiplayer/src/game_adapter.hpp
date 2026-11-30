@@ -85,6 +85,10 @@ public:
 
     int moby_solid(int slot, int oclass) override;
 
+    int hero_ground_slot() override;
+
+    bool moby_place(int slot, int oclass, float* at, float& yaw) override;
+
     bool crank_read(int slot, int oclass, mp::CrankState& out) override;
 
     bool crank_write(int slot, int oclass, const mp::CrankState& in) override;
@@ -196,6 +200,8 @@ private:
     const ProgressDisc* progress_disc() const;
     // The game address of the moby in `slot` when it is of class `oclass`, else 0.
     openrac::gaddr moby_address(int slot, int oclass);
+    // moby_pose, and the step and turn written where a moving platform keeps them.
+    bool pose_carrying(int slot, const mp::Pose& pose);
 
     // Reads `n` bytes of game memory at `at` into `out`.
     static void read_bytes(

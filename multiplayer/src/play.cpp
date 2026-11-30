@@ -168,6 +168,7 @@ void carry_loose_on(const Pose& before, double span, double ahead, Pose& out) {
 Bytes encode_pose(const PoseMessage& m) {
     const Pose& p = m.pose;
     const bool scaled = sane_scale(p.scale) > 0.0f;
+    const bool grounded = p.ground_key >= 0 && p.ground_key <= 0xFFFF;
     Writer w;
     w.u8(kPoseKind)
         .i32(m.owner)
@@ -180,6 +181,7 @@ Bytes encode_pose(const PoseMessage& m) {
             (p.flags & kPoseBlending) | (m.teleport ? kWireTeleport : 0)
             | (m.scene ? kWireScene : 0) | (m.menu ? kWireMenu : 0)
             | ((p.flags & kPoseAirborne) != 0 ? kWireAirborne : 0) | (scaled ? kWireScale : 0)
+            | (grounded ? kWireGround : 0)
         ));
 
     // Position, rotation and velocity in turn, each float as its IEEE bits.
@@ -261,6 +263,18 @@ Bytes encode_pose(const PoseMessage& m) {
     // Last, so a peer from before it reads the rest as it did.
     if (scaled) {
         w.i32(static_cast<std::int32_t>(float_bits(p.scale)));
+    }
+
+    // What it stands on, after the scale.
+    if (grounded) {
+        w.u8(static_cast<std::uint8_t>(p.ground_key >> 8))
+            .u8(static_cast<std::uint8_t>(p.ground_key));
+
+        for (const float f : p.ground_at) {
+            w.i32(static_cast<std::int32_t>(float_bits(f)));
+        }
+
+        w.i32(static_cast<std::int32_t>(float_bits(p.ground_yaw)));
     }
 
     return w.bytes();
@@ -367,9 +381,12 @@ bool decode_pose(const Bytes& bytes, PoseMessage& out) {
     p.held_count = r.ok() ? static_cast<std::uint32_t>(count) : 0;
 
     const bool scaled = (flags & kWireScale) != 0;
-    const std::size_t scale_bytes = scaled ? kPoseScaleBytes : 0;
+    const bool grounded = (flags & kWireGround) != 0;
+    const std::size_t scale_bytes =
+        (scaled ? kPoseScaleBytes : 0) + (grounded ? kPoseGroundBytes : 0);
 
-    // The ack is there when enough bytes remain for it and, with a scale, for the scale after it.
+    // The ack is there when enough bytes remain for it and, with a scale or a ground, for those
+    // after it.
     if (r.ok() && r.left() >= kPoseAckBytes + scale_bytes) {
         const auto newest_high = static_cast<std::uint16_t>(r.u8() << 8);
         out.world_newest = static_cast<std::uint16_t>(newest_high | r.u8());
@@ -380,6 +397,19 @@ bool decode_pose(const Bytes& bytes, PoseMessage& out) {
     // The scale comes last, and only when the flag says so.
     if (scaled && r.ok() && r.left() >= kPoseScaleBytes) {
         p.scale = sane_scale(bits_float(static_cast<std::uint32_t>(r.i32())));
+    }
+
+    // What it stands on, after the scale; one cut short is none.
+    if (grounded && r.ok() && r.left() >= kPoseGroundBytes) {
+        const auto key_high = static_cast<std::uint16_t>(r.u8() << 8);
+        const std::uint16_t key = key_high | r.u8();
+
+        for (float& f : p.ground_at) {
+            f = finite(bits_float(static_cast<std::uint32_t>(r.i32())));
+        }
+
+        p.ground_yaw = finite(bits_float(static_cast<std::uint32_t>(r.i32())));
+        p.ground_key = r.ok() ? key : -1;
     }
 
     return true;

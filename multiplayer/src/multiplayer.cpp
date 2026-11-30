@@ -749,6 +749,11 @@ void load(openrac::Mod& mod) {
     };
     g->comfort = std::make_unique<mp::Comfort>(std::move(comfort));
     g->world->on_log([](const std::string& line) { g->mod->info("multiplayer: " + line); });
+    // A figure standing on a moving platform is put on this game's copy of it (world_crank.cpp).
+    g->coop->on_ground(
+        [](mp::Pose& pose) { g->world->ground_relate(pose); },
+        [](mp::Pose& pose) { g->world->ground_place(pose); }
+    );
     // The verbose log (trace.hpp): the `verbose_log` setting, or OPENRAC_MP_TRACE=1. Its lines go
     // to mp-trace.log in the mod's data folder (on Android the Files app's OpenRAC > Mod files), in
     // the game's working directory with an OpenRAC older than data_dir, else to the game's log.

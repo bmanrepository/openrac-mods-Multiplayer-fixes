@@ -193,6 +193,28 @@ void the_bytes_say_the_sequence_and_the_ack() {
     e.solid = true;
     CHECK(mp::decode_world(mp::encode_world(3, 1234, {e}, 1), level, stamp, out, &sequence));
     CHECK(out.size() == 1 && out[0].solid && !out[0].hidden && !out[0].loose);
+
+    // A pose standing on a placed moby carries its key and where on it, after the scale; one that
+    // does not, none.
+    {
+        mp::PoseMessage g;
+        g.owner = 2;
+        g.pose = pose_at(3.0f);
+        g.pose.scale = 1.5f;
+        g.pose.ground_key = 812;
+        g.pose.ground_at[0] = 0.5f;
+        g.pose.ground_at[2] = 1.25f;
+        g.pose.ground_yaw = -0.75f;
+        g.world_ack = true;
+        g.world_newest = 77;
+        mp::PoseMessage back;
+        CHECK(mp::decode_pose(mp::encode_pose(g), back));
+        CHECK(back.pose.ground_key == 812 && back.pose.ground_at[0] == 0.5f);
+        CHECK(back.pose.ground_at[2] == 1.25f && back.pose.ground_yaw == -0.75f);
+        CHECK(back.pose.scale == 1.5f && back.world_ack && back.world_newest == 77);
+        g.pose.ground_key = -1;
+        CHECK(mp::decode_pose(mp::encode_pose(g), back) && back.pose.ground_key == -1);
+    }
     // Within a datagram at its fullest, so it never falls back on the stream.
     CHECK(
         1 + 1 + 8 + 2 + 1 + mp::kWorldEntries * mp::kWorldEntryBytes + mp::kClientStateHeader

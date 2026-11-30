@@ -12,6 +12,7 @@
 // game. When the turn ends the copy is let go: fully turned, it finishes as a turned crank does
 // (lowered, then done); not, it eases back as a crank let go does.
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -185,6 +186,83 @@ void World::take_crank(std::int32_t sender, Reader& r) {
                        + " ended turned " + std::to_string(heard.progress) + ": let go"
         );
     }
+}
+
+namespace {
+
+// How far a figure put on its platform may stand from where its own coordinates put it: further,
+// the platform is not the one it stood on there (a key this game's level has elsewhere).
+constexpr float kGroundReach = 8.0f;
+
+}  // namespace
+
+void World::ground_relate(Pose& pose) {
+    // In the air, or standing on the level's own ground: nothing to say.
+    if ((pose.flags & kPoseAirborne) != 0) {
+        return;
+    }
+
+    const int slot = game_.hero_ground_slot();
+    const auto moby = mobys_.find(slot);
+
+    // Only a moby the level placed (the same key in every game), and the host's world's: a crate
+    // or a pickup is each game's own and stands still.
+    if (moby == mobys_.end() || moby->second.key < 0 || moby->second.oclass == 0
+        || local_class(moby->second.oclass)) {
+        return;
+    }
+
+    float at[3];
+    float yaw = 0;
+
+    // Where it is now, as this frame's hero is.
+    if (!game_.moby_place(slot, moby->second.oclass, at, yaw)) {
+        return;
+    }
+
+    // The hero's place in the moby's frame: the step from it, turned back by its heading.
+    const float dx = pose.position[0] - at[0];
+    const float dy = pose.position[1] - at[1];
+    const float c = std::cos(yaw);
+    const float s = std::sin(yaw);
+    pose.ground_key = moby->second.key;
+    pose.ground_at[0] = c * dx + s * dy;
+    pose.ground_at[1] = -s * dx + c * dy;
+    pose.ground_at[2] = pose.position[2] - at[2];
+    pose.ground_yaw = pose.rotation[2] - yaw;
+}
+
+void World::ground_place(Pose& pose) {
+    // A figure in the air, or on the level's own ground, stands where its coordinates say.
+    if (pose.ground_key < 0 || (pose.flags & kPoseAirborne) != 0 || pose.level != level_) {
+        return;
+    }
+
+    const int slot = game_.moby_slot(pose.ground_key);
+    const auto moby = mobys_.find(slot);
+    float at[3];
+    float yaw = 0;
+
+    // A moby this game does not have (dead here, another level's key) leaves the figure as it is.
+    if (moby == mobys_.end() || !game_.moby_place(slot, moby->second.oclass, at, yaw)) {
+        return;
+    }
+
+    const float c = std::cos(yaw);
+    const float s = std::sin(yaw);
+    const float placed[3] = {
+        at[0] + c * pose.ground_at[0] - s * pose.ground_at[1],
+        at[1] + s * pose.ground_at[0] + c * pose.ground_at[1],
+        at[2] + pose.ground_at[2],
+    };
+
+    // Too far from where its coordinates put it: not the platform it stood on there.
+    if (distance2(placed, pose.position) > kGroundReach * kGroundReach) {
+        return;
+    }
+
+    std::copy(placed, placed + 3, pose.position);
+    pose.rotation[2] = yaw + pose.ground_yaw;
 }
 
 }  // namespace mp

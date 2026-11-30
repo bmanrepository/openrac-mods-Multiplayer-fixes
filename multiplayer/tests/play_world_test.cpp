@@ -273,6 +273,53 @@ void a_members_crank_turns_the_hosts() {
     CHECK(member.game.drives.count(4) == 0 && member.game.cranks[4].state == 1);
 }
 
+// A player on a moving platform says which and where on it; a game that has it puts that player's
+// figure on its own copy, wherever its own copy is (a member's runs behind the host's).
+void a_figure_stands_on_its_platform() {
+    Player host(1), member(2);
+    const std::vector<mp::Member> both = {{1, "P1"}, {2, "P2"}};
+    host.session.handle(info(both));
+    member.session.handle(info(both));
+    host.coop.choose({}, "New game");
+    CHECK(start_ready(host));
+    route({&host, &member});
+    tick({&host, &member}, 16);
+    const std::uint32_t runs = mp::kMobyUpdates | mp::kMobyPlaced;
+
+    // A platform (key 7): the host's at x 20, the member's copy behind it at x 18.
+    for (Player* p : {&host, &member}) {
+        p->game.now = {mp::kPhasePlaying, 0, 2};
+        p->game.level = {moby(7, 7, 703, runs, 20.0f)};
+        p->game.hero_pose.level = 0;
+    }
+
+    for (int i = 0; i < 20; ++i) {
+        tick({&host, &member}, 50);
+    }
+
+    // The host's platform moves on, a tenth of a unit a tick; the member's copy follows a while
+    // behind. The member stands on its copy, a unit along it and half a unit up, wherever it is.
+    member.game.ground_slot = 7;
+
+    for (int i = 0; i < 6; ++i) {
+        host.game.level[0].pose.position[0] += 0.1f;
+        const mp::Pose& under = member.game.level[0].pose;
+        member.game.hero_pose.position[0] = under.position[0] + 1.0f;
+        member.game.hero_pose.position[1] = under.position[1];
+        member.game.hero_pose.position[2] = under.position[2] + 0.5f;
+        tick({&host, &member}, 50);
+    }
+
+    // Its copy was behind, so where the member says it stands is not where the host's platform
+    // is; in the host's game the figure stands a unit along the host's platform all the same.
+    const float host_at = host.game.level[0].pose.position[0];
+    CHECK(member.game.level[0].pose.position[0] < host_at - 0.05f);
+    CHECK(host.game.figures.size() == 1);
+    const mp::Pose& shown = host.game.figures.begin()->second;
+    CHECK(std::fabs(shown.position[0] - (host_at + 1.0f)) < 0.01f);
+    CHECK(std::fabs(shown.position[2] - (host.game.level[0].pose.position[2] + 0.5f)) < 0.01f);
+}
+
 // An enemy the host's game hides (its update: one waiting to appear) is hidden in the member's,
 // whose game does not run that update, and shown with the host's; one the host has not sent is held
 // as it is (a missing snapshot changes nothing).
@@ -880,6 +927,7 @@ void run_world_tests() {
     the_hosts_hidden_mobys_are_hidden_here();
     the_hosts_solid_mobys_are_solid_here();
     a_members_crank_turns_the_hosts();
+    a_figure_stands_on_its_platform();
     the_despawn_log_says_who_and_why();
     the_world_logs_its_despawns();
     the_verbose_log_traces_a_pause();

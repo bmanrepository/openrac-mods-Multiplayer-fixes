@@ -481,6 +481,14 @@ public:
         return false;
     }
 
+    // The slot of the moby the hero stands on (the game's ground probe), -1 for the level's own
+    // ground or none; where the moby in `slot` (of class `oclass`) is and its heading. False/-1
+    // for a disc this mod has no tables for.
+    virtual int hero_ground_slot() { return -1; }
+    virtual bool moby_place(int /*slot*/, int /*oclass*/, float* /*at*/, float& /*yaw*/) {
+        return false;
+    }
+
     // Whether the moby in `slot` (of class `oclass`) is solid in this game, its collision on: 1
     // yes, 0 no, -1 not known (a disc this mod has no moby table for, or not that moby there).
     virtual int moby_solid(int /*slot*/, int /*oclass*/) { return -1; }
@@ -1019,6 +1027,13 @@ public:
     // Where the co-op says what it does, a line at a time (the mod's log); none: nowhere.
     void on_log(std::function<void(const std::string&)> log) { log_ = std::move(log); }
 
+    // What a pose stands on (Pose.ground_key): `relate` fills it in this game's own pose before it
+    // goes, `place` puts another player's figure on this game's copy of it (world.hpp).
+    void on_ground(std::function<void(Pose&)> relate, std::function<void(Pose&)> place) {
+        ground_relate_ = std::move(relate);
+        ground_place_ = std::move(place);
+    }
+
 private:
     // Sends the host's PLAY to `target` (kBroadcast for all), the save following in CHUNKs; `level`
     // is the level it starts in and `joining` says the game is already on.
@@ -1434,6 +1449,8 @@ private:
     std::string notice_;
     // Where the co-op says what it does (on_log).
     std::function<void(const std::string&)> log_;
+    std::function<void(Pose&)> ground_relate_;
+    std::function<void(Pose&)> ground_place_;
 
     // Says `line` through log_ when one is set.
     void log(const std::string& line) const {

@@ -1036,6 +1036,14 @@ private:
     int own_copy_of(int oclass, const float position[3]) const;
     // With the host's world here: what is left of this game's own copies of what the host spawned.
     void drop_own_copies();
+
+public:
+    // What a pose stands on (Pose.ground_key, world_crank.cpp): this game's hero's, filled in; and
+    // another player's figure put on this game's copy of it.
+    void ground_relate(Pose& pose);
+    void ground_place(Pose& pose);
+
+private:
     // A member: the driven mobys the host said are solid made solid here (world_member.cpp).
     void make_solid();
     // Member: the classes of what the host spawned, to find this game's own copies.

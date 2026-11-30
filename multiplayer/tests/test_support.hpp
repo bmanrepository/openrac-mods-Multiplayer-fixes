@@ -742,6 +742,24 @@ struct FakeGame : mp::Game {
         }
     }
 
+    // The slot the hero stands on (-1: the level's ground), and where listed mobys are (from the
+    // listing, as the game has them).
+    int ground_slot = -1;
+
+    int hero_ground_slot() override { return ground_slot; }
+
+    bool moby_place(int slot, int /*oclass*/, float* at, float& yaw) override {
+        for (const mp::MobyState& m : level) {
+            if (m.slot == slot) {
+                std::copy(m.pose.position, m.pose.position + 3, at);
+                yaw = m.pose.rotation[2];
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // Bolt cranks, by slot: their state, how far turned, heading.
     std::map<int, mp::CrankState> cranks;
 
@@ -923,6 +941,10 @@ struct Player {
             [this](const Bytes& save) { return cosave.starting(save); }
         );
         coop.on_start_again([this] { cosave.start_again(); });
+        coop.on_ground(
+            [this](mp::Pose& pose) { world.ground_relate(pose); },
+            [this](mp::Pose& pose) { world.ground_place(pose); }
+        );
         router.route(mp::Owner::kSave, [this](std::int32_t sender, const Bytes& bytes) {
             cosave.handle(sender, bytes);
         });
