@@ -764,9 +764,16 @@ void load(openrac::Mod& mod) {
         || (trace_env != nullptr && std::string(trace_env) == "1")) {
         std::error_code error;
         const std::string data = mod.data_dir();
+        // OPENRAC_MP_TRACE_FILE names the file instead (a bare name, in the same folder): two
+        // copies of the game on one computer, testing a party alone, then keep their own logs.
+        const char* trace_name = std::getenv("OPENRAC_MP_TRACE_FILE");
+        const std::string name =
+            trace_name != nullptr && *trace_name != '\0'
+                ? std::filesystem::u8path(trace_name).filename().u8string()
+                : std::string("mp-trace.log");
         std::filesystem::path path =
             (data.empty() ? std::filesystem::current_path(error) : std::filesystem::u8path(data))
-            / "mp-trace.log";
+            / std::filesystem::u8path(name);
         path = std::filesystem::absolute(path, error);
         g->trace_file.open(path, std::ios::out | std::ios::app);
 
