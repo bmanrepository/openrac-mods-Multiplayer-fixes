@@ -486,9 +486,42 @@ bool ModGame::pose_carrying(int slot, const mp::Pose& pose) {
     return posed;
 }
 
+namespace {
+
+// The hero's ground moby (rac1-decomp's Hero.ground_moby, +0x2FC): 0 for the level's ground; and
+// his frames off the ground (Hero.air_frames, +0x30E): 0 on it.
+constexpr openrac::gaddr kHeroGroundMoby = 0x2FCu;
+constexpr openrac::gaddr kHeroAirFrames = 0x30Eu;
+
+}  // namespace
+
+bool ModGame::hero_ground_swap(int slot, std::uint32_t& was) {
+    const ProgressDisc* disc = progress_disc();
+    const openrac::gaddr moby = moby_address(slot, -1);
+
+    // Only on a disc this mod knows, for a moby there.
+    if (disc == nullptr || moby == 0) {
+        return false;
+    }
+
+    const openrac::Memory memory = mod_.memory();
+    const openrac::gaddr hero = mod_.relocate(disc->hero);
+    was = memory.read<std::uint32_t>(hero + kHeroGroundMoby);
+    memory.write<std::uint32_t>(hero + kHeroGroundMoby, moby);
+    // On the ground for the update; the stand-in's end puts his air counts back (hero_grab.c).
+    memory.write<std::int16_t>(hero + kHeroAirFrames, 0);
+    return true;
+}
+
+void ModGame::hero_ground_put_back(std::uint32_t was) {
+    const ProgressDisc* disc = progress_disc();
+
+    if (disc != nullptr) {
+        mod_.memory().write<std::uint32_t>(mod_.relocate(disc->hero) + kHeroGroundMoby, was);
+    }
+}
+
 int ModGame::hero_ground_slot() {
-    // The hero's ground moby (rac1-decomp's Hero.ground_moby, +0x2FC): 0 for the level's ground.
-    constexpr openrac::gaddr kHeroGroundMoby = 0x2FCu;
     const ProgressDisc* disc = progress_disc();
 
     // Only with the player in a level, on a disc this mod knows.

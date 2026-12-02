@@ -320,6 +320,53 @@ void a_figure_stands_on_its_platform() {
     CHECK(std::fabs(shown.position[2] - (host.game.level[0].pose.position[2] + 0.5f)) < 0.01f);
 }
 
+// A member riding the host's lift: in the host's game the lift's update sees him on it (its rider:
+// the hero's ground moby, for that update), standing on the host's copy of it; and the hero's own
+// ground comes back after. A moby he does not stand on sees no rider.
+void a_lift_sees_the_member_on_it() {
+    Player host(1), member(2);
+    const std::vector<mp::Member> both = {{1, "P1"}, {2, "P2"}};
+    host.session.handle(info(both));
+    member.session.handle(info(both));
+    host.coop.choose({}, "New game");
+    CHECK(start_ready(host));
+    route({&host, &member});
+    tick({&host, &member}, 16);
+    const std::uint32_t runs = mp::kMobyUpdates | mp::kMobyPlaced;
+
+    // A lift (key 9) at x 30 and another moby (key 8) beside it; the host far off.
+    for (Player* p : {&host, &member}) {
+        p->game.now = {mp::kPhasePlaying, 0, 2};
+        p->game.level = {moby(9, 9, 651, runs, 30.0f), moby(8, 8, 652, runs, 33.0f)};
+    }
+
+    host.game.hero_pose.position[0] = -200.0f;
+    member.game.ground_slot = 9;
+    member.game.hero_pose.position[0] = 30.5f;
+    member.game.hero_pose.position[1] = member.game.level[0].pose.position[1];
+    member.game.hero_pose.position[2] = member.game.level[0].pose.position[2] + 1.0f;
+
+    for (int i = 0; i < 20; ++i) {
+        tick({&host, &member}, 50);
+    }
+
+    host.game.world_calls.clear();
+    host.world.gate(9, mp::kMobyBefore);
+    host.world.gate(9, mp::kMobyAfter);
+    host.world.gate(8, mp::kMobyBefore);
+    host.world.gate(8, mp::kMobyAfter);
+
+    const auto& calls = host.game.world_calls;
+    const auto at = [&](const std::string& c) {
+        return std::find(calls.begin(), calls.end(), c) - calls.begin();
+    };
+    // The lift's update: stood in for, on it, its ground put back after.
+    CHECK(at("stand 30 0") < at("ground on 9") && at("ground on 9") < at("ground back 7777"));
+    // The other moby's: stood in for, no rider.
+    CHECK(std::count(calls.begin(), calls.end(), "ground on 8") == 0);
+    CHECK(std::count(calls.begin(), calls.end(), "stand 30 0") == 2);
+}
+
 // What an enemy of the host's fires, and the parts a dying one throws off, show in the member's
 // game (made there and driven); a crate's fragments, which each game makes itself, do not go.
 void the_hosts_shots_and_debris_show_here() {
@@ -971,6 +1018,7 @@ void run_world_tests() {
     a_members_crank_turns_the_hosts();
     a_figure_stands_on_its_platform();
     the_hosts_shots_and_debris_show_here();
+    a_lift_sees_the_member_on_it();
     the_despawn_log_says_who_and_why();
     the_world_logs_its_despawns();
     the_verbose_log_traces_a_pause();

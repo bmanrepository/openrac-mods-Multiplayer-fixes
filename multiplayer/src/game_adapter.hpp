@@ -87,6 +87,10 @@ public:
 
     int hero_ground_slot() override;
 
+    bool hero_ground_swap(int slot, std::uint32_t& was) override;
+
+    void hero_ground_put_back(std::uint32_t was) override;
+
     bool moby_place(int slot, int oclass, float* at, float& yaw) override;
 
     bool crank_read(int slot, int oclass, mp::CrankState& out) override;

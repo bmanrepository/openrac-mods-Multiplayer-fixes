@@ -748,6 +748,17 @@ struct FakeGame : mp::Game {
 
     int hero_ground_slot() override { return ground_slot; }
 
+    // The hero's ground moby for a stand-in's update: swapped and put back, as calls.
+    bool hero_ground_swap(int slot, std::uint32_t& was) override {
+        was = 7777;
+        world_calls.push_back("ground on " + std::to_string(slot));
+        return true;
+    }
+
+    void hero_ground_put_back(std::uint32_t was) override {
+        world_calls.push_back("ground back " + std::to_string(was));
+    }
+
     bool moby_place(int slot, int /*oclass*/, float* at, float& yaw) override {
         for (const mp::MobyState& m : level) {
             if (m.slot == slot) {

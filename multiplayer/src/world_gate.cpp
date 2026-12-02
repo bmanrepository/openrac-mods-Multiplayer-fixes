@@ -20,6 +20,7 @@ bool World::gate(int slot, int phase) {
     // The level being made again this frame: every slot known is another moby's now.
     if (game_.status().loads != loads_) {
         standing_ = 0;
+        ground_swapped_ = false;
         return false;
     }
 
@@ -38,6 +39,12 @@ bool World::gate(int slot, int phase) {
     if (phase != 0) {
         // The bolts a member's stand-in collected are that member's.
         if (standing_ != 0) {
+            // What the hero stood on, his own again.
+            if (ground_swapped_) {
+                game_.hero_ground_put_back(ground_was_);
+                ground_swapped_ = false;
+            }
+
             after_stand_in(slot, standing_);
 
             const int delta = game_.bolts(0) - bolts_before_;
@@ -74,10 +81,24 @@ bool World::gate(int slot, int phase) {
     Pose at;
     const std::int32_t target = pick_target(slot, it->second, at);
 
+    // A member standing on a moving platform stands on this game's copy of it: his own game shows
+    // it behind this one's, and an update that looks for him on it (a lift waiting for its rider)
+    // found him in it or beside it.
+    if (target > 0) {
+        ground_place(at);
+    }
+
     // Only a member is stood in for (the host is 0); the update then sees his figure as the hero.
     if (target > 0 && stand_for(it->second, target, at)) {
         standing_ = target;
         bolts_before_ = game_.bolts(0);
+
+        // He stands on this very moby: the update sees its rider on it (an elevator, a transport
+        // pod, a lift that starts with the hero on it: Hero.ground_moby == it, on the ground).
+        if (at.ground_key >= 0 && at.ground_key == it->second.key
+            && (at.flags & kPoseAirborne) == 0) {
+            ground_swapped_ = game_.hero_ground_swap(slot, ground_was_);
+        }
     }
 
     return false;

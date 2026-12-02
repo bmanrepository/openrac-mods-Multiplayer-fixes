@@ -996,6 +996,10 @@ private:
     std::uint16_t next_net_ = 1;
     std::map<std::int32_t, Member> members_;
     std::int32_t standing_ = 0;
+    // The stood-in member stands on the moby updating: the hero's ground moby, swapped for the
+    // update (world_gate.cpp), and what it was.
+    bool ground_swapped_ = false;
+    std::uint32_t ground_was_ = 0;
     int bolts_before_ = 0;
     // Host: the bolts taken (granted to a member, or collected here), by id.
     std::set<std::uint16_t> claimed_;

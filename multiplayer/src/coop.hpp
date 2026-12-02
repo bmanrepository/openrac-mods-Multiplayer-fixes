@@ -485,6 +485,12 @@ public:
     // ground or none; where the moby in `slot` (of class `oclass`) is and its heading. False/-1
     // for a disc this mod has no tables for.
     virtual int hero_ground_slot() { return -1; }
+
+    // For one update under a stand-in: the hero stands on the moby in `slot` (Hero.ground_moby,
+    // and on the ground), what he stood on kept in `was`; and put back after it. False when the
+    // game cannot.
+    virtual bool hero_ground_swap(int /*slot*/, std::uint32_t& /*was*/) { return false; }
+    virtual void hero_ground_put_back(std::uint32_t /*was*/) {}
     virtual bool moby_place(int /*slot*/, int /*oclass*/, float* /*at*/, float& /*yaw*/) {
         return false;
     }
