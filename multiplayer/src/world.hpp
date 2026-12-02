@@ -364,7 +364,12 @@ inline bool any_of_class(int oclass, std::initializer_list<int> classes) {
 // Only WP-DEATH edits this block: crates and pickups the death work changes, in the shapes below.
 // Read from the update on both discs, placed counts measured on both:
 //   280 bolt_crank, 615 tresspasser_pad: take the hero, the pad and the camera: each game's own.
-//     What they open stays the host's, so only the host's turn moves the world.
+//     What they open stays the host's: a crank's turn goes to the other games (CRANK,
+//     world_crank.cpp); a trespasser's, so far, only moves the host's world.
+//   713 transport_pod (Aridia): its rider on it (Hero.ground_moby), it walks him in, takes the camera
+//     (jet_mount), puts him in its ride (0x72) and carries him along its path, on rails it makes
+//     itself (1057, 1058, never shared): each game's own, so each player rides their own. The
+//     host's, under a member's stand-in, took the host's camera and walked the host's hero to it.
 //   1005, 1016 gadget_pickup (trespasser, hydrodisplacer): give the gadget and play a scene: each
 //     player gets their own, as a story pickup.
 //   208 swingshot, 454 ryno, 1251 hydrodisplacer: the held item's moby, never placed on either disc
@@ -386,7 +391,7 @@ inline bool death_pickup_class(int /*oclass*/) {
 // Returns whether `oclass` is one of the death work's interactables (the list above), each game's
 // own.
 inline bool death_interactable_class(int oclass) {
-    return any_of_class(oclass, {280, 615, 1005, 1016});
+    return any_of_class(oclass, {280, 615, 713, 1005, 1016});
 }
 
 // A pickup whose update adds to the bolts itself (bolt_pickup_update): shared when spawned, and
