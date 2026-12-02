@@ -199,7 +199,8 @@ enum class WorldKind : std::uint8_t {
     kRestore = kind::kRestore,
     kHold = kind::kHold,
     kRelease = kind::kRelease,
-    kCrank = kind::kCrank
+    kCrank = kind::kCrank,
+    kSolved = kind::kSolved
 };
 
 // What every member keeps of the host's world, for one of them to carry on from (migrate.hpp):
@@ -503,6 +504,21 @@ inline bool interactable_class(int oclass) {
                                  270,  457,  1378, 1039, 22,   605,  613,  610,  679})
            || (oclass >= 1456 && oclass <= 1465) || death_interactable_class(oclass)
            || tether_interactable_class(oclass);
+}
+
+// The host's mobys that only move when the hero stands on them (Hero.ground_moby == itself, on the
+// ground), and do nothing else to him: a member standing on one is its rider for its update
+// (world_gate.cpp). Read from the update (rac1-decomp), each checked to write neither the hero's
+// state nor the camera:
+//   651 elevator (Aridia, ElevatorUpdate), 792 liftcar_platform (Aridia, liftcar_platform_update),
+//   685 elevator (Oltanis, elevator_685_update), 1416 button (Oltanis, StepOnSwitchUpdate),
+//   844 drain_cover (Rilgar, update_drain_cover_tilt), 886 timed_activation_pads
+//   (timed_activation_pads_update), 1826 elevator (Kalebo III, ElevatorPlatformUpdate).
+// Not the ones that take their rider (a transport pod, a turret, a shuttle, a lift with its own
+// camera: jet_mount, hero_set_state, request_hero_target_pose): under a stand-in those took the
+// host's camera and walked the host's hero.
+inline bool rider_class(int oclass) {
+    return any_of_class(oclass, {651, 685, 792, 844, 886, 1416, 1826});
 }
 
 // Every game runs its own copy: crates, pickups, interactables.
@@ -850,6 +866,9 @@ private:
     void tick_cranks(std::uint64_t now);
     void send_crank(int key, const CrankState& c);
     void take_crank(std::int32_t sender, Reader& r);
+    // Trespasser pads (world_crank.cpp): one solved here told to the others, and theirs set done.
+    void tick_solved();
+    void take_solved(std::int32_t sender, Reader& r);
     // Member: what the host spawned, gone (RESET).
     void drop_spawned();
     // Host: a member's claim of a bolt, by its id (a key, or kSpawnedId | a net id).
@@ -1077,6 +1096,8 @@ private:
     std::set<int> crank_turning_;
     std::map<int, std::uint64_t> crank_remote_;
     std::uint64_t crank_sent_ms_ = 0;
+    // Trespasser pads, by key: their state at the last tick.
+    std::map<int, int> pad_state_;
     std::map<std::uint16_t, std::uint64_t> host_ms_;
     std::map<std::uint16_t, std::int64_t> stamps_;
     bool despawn_on_ = false;  // True while the despawn log is on.

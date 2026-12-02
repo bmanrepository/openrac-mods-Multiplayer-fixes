@@ -127,6 +127,74 @@ void World::tick_cranks(std::uint64_t now) {
     }
 }
 
+namespace {
+
+// rac1-decomp's tresspasser_pad_update: the class, the state that waits for a hero, the one of the
+// puzzle's last move (the gate opening) and the one once solved. The trespasser's doors
+// (tresspasser_door1_update, tresspasser_door2_update) open when their pad is in state 4.
+constexpr int kTrespasserClass = 615;
+constexpr int kPadWaiting = 1;
+constexpr int kPadOpening = 3;
+constexpr std::uint8_t kPadSolved = 4;
+
+}  // namespace
+
+void World::tick_solved() {
+    // As the cranks: the party's level, the host's game or a member's with the host's world.
+    if (!coop_.playing() || (!hosting_ && (!synced_ || level_ != coop_.host_level()))) {
+        return;
+    }
+
+    for (const auto& [slot, moby] : mobys_) {
+        if (moby.oclass != kTrespasserClass || moby.key < 0) {
+            continue;
+        }
+
+        const int state = game_.moby_state(slot, moby.oclass);
+        const auto was = pad_state_.find(moby.key);
+
+        // This game's hero solved it (its last move done, now solved): the others hear it.
+        if (was != pad_state_.end() && was->second == kPadOpening && state == kPadSolved) {
+            Writer w;
+            w.u8(static_cast<std::uint8_t>(WorldKind::kSolved))
+                .u8(static_cast<std::uint8_t>(static_cast<std::int8_t>(level_)));
+            u16(w, static_cast<std::uint16_t>(moby.key));
+            session_.send_data(kBroadcast, w.bytes());
+            trace_line("msg", "sent SOLVED key " + std::to_string(moby.key));
+        }
+
+        pad_state_[moby.key] = state;
+    }
+}
+
+void World::take_solved(std::int32_t sender, Reader& r) {
+    const int level = static_cast<std::int8_t>(r.u8());
+    const int key = u16(r);
+
+    if (!r.ok() || level != level_) {
+        return;
+    }
+
+    const int slot = game_.moby_slot(key);
+    const auto moby = mobys_.find(slot);
+
+    // Not a trespasser here.
+    if (moby == mobys_.end() || moby->second.oclass != kTrespasserClass) {
+        return;
+    }
+
+    // Only one waiting for a hero is set done: one this game's hero is at (its puzzle view up,
+    // the camera his) ends as he ends it, and one done is done.
+    if (game_.moby_state(slot, moby->second.oclass) == kPadWaiting
+        && game_.moby_set_state(slot, moby->second.oclass, kPadSolved)) {
+        pad_state_[key] = kPadSolved;
+        trace_line(
+            "msg", "received SOLVED from " + std::to_string(sender) + " key " + std::to_string(key)
+                       + ": done here"
+        );
+    }
+}
+
 void World::take_crank(std::int32_t sender, Reader& r) {
     const int level = static_cast<std::int8_t>(r.u8());
     const int key = u16(r);

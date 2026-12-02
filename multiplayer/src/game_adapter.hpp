@@ -95,6 +95,10 @@ public:
 
     bool crank_read(int slot, int oclass, mp::CrankState& out) override;
 
+    int moby_state(int slot, int oclass) override;
+
+    bool moby_set_state(int slot, int oclass, std::uint8_t state) override;
+
     bool crank_write(int slot, int oclass, const mp::CrankState& in) override;
 
     bool moby_make_solid(int slot, int oclass) override;

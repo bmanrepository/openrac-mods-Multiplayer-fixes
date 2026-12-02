@@ -631,6 +631,7 @@ DATA reaches the host only, the host's goes to everyone or to one), a kind byte 
 | 71 REVIVE | the host, to a player down | how u8 (0 up where it lies, 1 to its checkpoint) | the revive rule's word |
 | 72 RESTORE | the host | level i8, key u16, class i16, position, yaw i16 | a placed moby back in its level; a game whose copy is gone makes one |
 | 73 CRANK | the game whose hero turns a bolt crank | level i8, key u16, state u8, turned f32 (0 to 1), yaw f32 | ten a second while it turns and once when it ends: the others drive their copy and write these into it, so what it opens moves; let go when it ends (fully turned: lowered and done) or after 1.5 s with no word |
+| 74 SOLVED | the game whose hero solved a trespasser (its pad from state 3 to 4) | level i8, key u16 | once: the others set their pad done (state 4) if it waits for a hero (state 1), so the doors that open at their pad's state 4 open in the host's game for a member's solve |
 | 80 COMFORT | everyone to the host; the host to all, or to one | version u8 (1), party code (string), op u8 (1 presence, 2 snapshot, 3 revive grant, 4 rally request), then the op's fields (Team tools, above) | Team tools' rescue and rally points (`src/comfort.hpp`); 81 to 83 kept for them |
 
 A member's game is started from the title with the host's save (`play_start`), its own saves left

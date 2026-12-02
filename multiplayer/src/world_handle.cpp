@@ -102,6 +102,12 @@ void World::handle(std::int32_t sender, const Bytes& bytes) {
         return;
     }
 
+    // Another player solved a trespasser: this game's is done too (world_crank.cpp).
+    if (kind == WorldKind::kSolved) {
+        take_solved(sender, r);
+        return;
+    }
+
     // A member collected a bolt in its game: the host decides whose it is.
     if (kind == WorldKind::kClaim) {
         const int level = static_cast<std::int8_t>(r.u8());

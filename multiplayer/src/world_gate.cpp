@@ -93,10 +93,10 @@ bool World::gate(int slot, int phase) {
         standing_ = target;
         bolts_before_ = game_.bolts(0);
 
-        // He stands on this very moby: the update sees its rider on it (an elevator, a transport
-        // pod, a lift that starts with the hero on it: Hero.ground_moby == it, on the ground).
-        if (at.ground_key >= 0 && at.ground_key == it->second.key
-            && (at.flags & kPoseAirborne) == 0) {
+        // He stands on this very moby, one that only moves for its rider (rider_class: an
+        // elevator, a lift): the update sees him on it (Hero.ground_moby == it, on the ground).
+        if (rider_class(it->second.oclass) && at.ground_key >= 0
+            && at.ground_key == it->second.key && (at.flags & kPoseAirborne) == 0) {
             ground_swapped_ = game_.hero_ground_swap(slot, ground_was_);
         }
     }

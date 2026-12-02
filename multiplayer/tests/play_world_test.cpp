@@ -273,6 +273,46 @@ void a_members_crank_turns_the_hosts() {
     CHECK(member.game.drives.count(4) == 0 && member.game.cranks[4].state == 1);
 }
 
+// A trespasser solved in one game is done in the others, so the host's doors (which open at their
+// pad's state 4) open for a member's solve; a pad its own game's hero is at is left to him.
+void a_solved_trespasser_is_solved_everywhere() {
+    Player host(1), member(2);
+    const std::vector<mp::Member> both = {{1, "P1"}, {2, "P2"}};
+    host.session.handle(info(both));
+    member.session.handle(info(both));
+    host.coop.choose({}, "New game");
+    CHECK(start_ready(host));
+    route({&host, &member});
+    tick({&host, &member}, 16);
+    const std::uint32_t runs = mp::kMobyUpdates | mp::kMobyPlaced;
+
+    // Two pads (keys 5 and 6), waiting in both games.
+    for (Player* p : {&host, &member}) {
+        p->game.now = {mp::kPhasePlaying, 0, 2};
+        p->game.level = {moby(5, 5, 615, runs, 10.0f), moby(6, 6, 615, runs, 40.0f)};
+        p->game.states = {{5, 1}, {6, 1}};
+    }
+
+    for (int i = 0; i < 10; ++i) {
+        tick({&host, &member}, 50);
+    }
+
+    // The host's hero is at pad 6 (its puzzle up); the member solves both.
+    host.game.states[6] = 2;
+
+    for (const int state : {2, 3, 4}) {
+        member.game.states[5] = state;
+        member.game.states[6] = state;
+
+        for (int i = 0; i < 3; ++i) {
+            tick({&host, &member}, 50);
+        }
+    }
+
+    CHECK(host.game.states[5] == 4);
+    CHECK(host.game.states[6] == 2);
+}
+
 // A player on a moving platform says which and where on it; a game that has it puts that player's
 // figure on its own copy, wherever its own copy is (a member's runs behind the host's).
 void a_figure_stands_on_its_platform() {
@@ -1019,6 +1059,7 @@ void run_world_tests() {
     a_figure_stands_on_its_platform();
     the_hosts_shots_and_debris_show_here();
     a_lift_sees_the_member_on_it();
+    a_solved_trespasser_is_solved_everywhere();
     the_despawn_log_says_who_and_why();
     the_world_logs_its_despawns();
     the_verbose_log_traces_a_pause();

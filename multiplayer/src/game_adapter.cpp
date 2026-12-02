@@ -552,6 +552,22 @@ bool ModGame::moby_place(int slot, int oclass, float* at, float& yaw) {
     return true;
 }
 
+int ModGame::moby_state(int slot, int oclass) {
+    const openrac::gaddr moby = moby_address(slot, oclass);
+    return moby == 0 ? -1 : mod_.memory().read<std::uint8_t>(moby + kMobyState);
+}
+
+bool ModGame::moby_set_state(int slot, int oclass, std::uint8_t state) {
+    const openrac::gaddr moby = moby_address(slot, oclass);
+
+    if (moby == 0) {
+        return false;
+    }
+
+    mod_.memory().write<std::uint8_t>(moby + kMobyState, state);
+    return true;
+}
+
 bool ModGame::crank_read(int slot, int oclass, mp::CrankState& out) {
     const openrac::gaddr moby = moby_address(slot, oclass);
     const openrac::Memory memory = mod_.memory();

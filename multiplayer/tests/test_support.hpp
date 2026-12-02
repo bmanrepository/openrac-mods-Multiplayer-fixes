@@ -771,6 +771,25 @@ struct FakeGame : mp::Game {
         return false;
     }
 
+    // Moby states, by slot (a slot not listed: not readable).
+    std::map<int, int> states;
+
+    int moby_state(int slot, int /*oclass*/) override {
+        const auto it = states.find(slot);
+        return it == states.end() ? -1 : it->second;
+    }
+
+    bool moby_set_state(int slot, int /*oclass*/, std::uint8_t state) override {
+        const auto it = states.find(slot);
+
+        if (it == states.end()) {
+            return false;
+        }
+
+        it->second = state;
+        return true;
+    }
+
     // Bolt cranks, by slot: their state, how far turned, heading.
     std::map<int, mp::CrankState> cranks;
 

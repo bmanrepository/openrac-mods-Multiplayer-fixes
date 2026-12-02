@@ -88,9 +88,9 @@ void the_plans_ranges_are_held_by_their_owners() {
     // The team tools' (comfort.hpp): 80 is multiplayer 0.8.0's kind, 81 to 83 kept for them.
     CHECK(mp::kind::kComfort == 80);
     CHECK(mp::owner_of(80) == Owner::kComfort && mp::owner_of(83) == Owner::kComfort);
-    // Free: 0, 74 to 79 and 84 on.
+    // Free: 0, 75 to 79 and 84 on.
     CHECK(mp::owner_of(0) == Owner::kCount);
-    CHECK(mp::owner_of(74) == Owner::kCount && mp::owner_of(79) == Owner::kCount);
+    CHECK(mp::owner_of(75) == Owner::kCount && mp::owner_of(79) == Owner::kCount);
     CHECK(mp::owner_of(84) == Owner::kCount && mp::owner_of(127) == Owner::kCount);
 }
 
@@ -112,7 +112,7 @@ Owner old_route(std::uint8_t k) {
         return Owner::kMods;
     }
 
-    if ((k >= 9 && k <= 17) || k == 22 || k == 24 || (k >= 26 && k <= 28) || k == 71 || k == 72 || k == 73) {
+    if ((k >= 9 && k <= 17) || k == 22 || k == 24 || (k >= 26 && k <= 28) || k == 71 || k == 72 || k == 73 || k == 74) {
         return Owner::kWorld;
     }
 

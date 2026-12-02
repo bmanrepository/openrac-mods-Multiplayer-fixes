@@ -495,6 +495,12 @@ public:
         return false;
     }
 
+    // The state byte of the moby in `slot` (of class `oclass`), -1 when not readable; and set.
+    virtual int moby_state(int /*slot*/, int /*oclass*/) { return -1; }
+    virtual bool moby_set_state(int /*slot*/, int /*oclass*/, std::uint8_t /*state*/) {
+        return false;
+    }
+
     // Whether the moby in `slot` (of class `oclass`) is solid in this game, its collision on: 1
     // yes, 0 no, -1 not known (a disc this mod has no moby table for, or not that moby there).
     virtual int moby_solid(int /*slot*/, int /*oclass*/) { return -1; }

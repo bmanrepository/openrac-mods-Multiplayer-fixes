@@ -109,6 +109,7 @@ constexpr std::uint8_t kSynced = 28;
 constexpr std::uint8_t kRevive = 71;
 constexpr std::uint8_t kRestore = 72;
 constexpr std::uint8_t kCrank = 73;
+constexpr std::uint8_t kSolved = 74;
 // Progress (progress.hpp)
 constexpr std::uint8_t kProgress = 23;
 // Mods (party_mods.hpp)
@@ -179,6 +180,7 @@ inline constexpr KindInfo kKinds[] = {
     {kind::kRevive, "REVIVE", Owner::kWorld},
     {kind::kRestore, "RESTORE", Owner::kWorld},
     {kind::kCrank, "CRANK", Owner::kWorld},
+    {kind::kSolved, "SOLVED", Owner::kWorld},
     {kind::kMods, "MODS", Owner::kMods},
     {kind::kFits, "FITS", Owner::kMods},
     {kind::kRules, "RULES", Owner::kMods},
@@ -213,11 +215,11 @@ inline constexpr KindRange kReservedRanges[] = {
     {56, 59, Owner::kTether},
     {60, 63, Owner::kPartyRules},
     {64, 70, Owner::kLobby},
-    {71, 73, Owner::kWorld},
+    {71, 74, Owner::kWorld},
     {80, 83, Owner::kComfort},
 };
 
-// A kind's owner; kCount for a number nobody holds (0, 74 to 79, and 84 on).
+// A kind's owner; kCount for a number nobody holds (0, 75 to 79, and 84 on).
 constexpr Owner owner_of(std::uint8_t value) {
     // A kind in the table has the owner the table gives it.
     for (const KindInfo& k : kKinds) {
