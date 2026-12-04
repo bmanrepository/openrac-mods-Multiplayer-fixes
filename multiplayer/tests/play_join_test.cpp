@@ -329,6 +329,40 @@ void go_to_host_from_the_pause_page() {
     CHECK(!p.member.coop.can_go());
 }
 
+// The host's scene (or camera shot) moved it far off: a member out of it, far from the host, is sent
+// to it (as Go to host); one near it is left where he stands.
+void a_member_far_after_the_hosts_scene_goes_to_it() {
+    Party p;
+    const auto went = [&] {
+        return std::count(
+            p.member_log.begin(), p.member_log.end(),
+            "the host's scene is over and the host is far: going to the host"
+        );
+    };
+
+    // Near the host: the scene comes and goes; nobody is sent.
+    std::copy(
+        p.host.game.hero_pose.position, p.host.game.hero_pose.position + 3,
+        p.member.game.hero_pose.position
+    );
+    p.member.game.hero_pose.position[0] += 5.0f;
+    p.host.game.now.phase = mp::kPhaseScene;
+    p.run(1500);
+    p.host.game.now.phase = mp::kPhasePlaying;
+    p.run(mp::kFollowAfterMs + 1000);
+    CHECK(went() == 0);
+
+    // The scene takes the host 60 units off: once out of it, the member is sent there.
+    p.host.game.now.phase = mp::kPhaseScene;
+    p.run(1500);
+    p.host.game.hero_pose.position[0] += 60.0f;
+    p.host.game.now.phase = mp::kPhasePlaying;
+    p.run(mp::kFollowAfterMs + 1000);
+    CHECK(went() == 1);
+    CHECK(p.member.coop.banner(p.member.clock) == "Going to the host" || p.member.coop.going()
+          || p.member.game.placed.size() == 1);
+}
+
 // No spot near the host: the place this game landed; none there either: said so.
 void go_to_host_falls_back_to_the_landing() {
     Party p;
@@ -658,6 +692,7 @@ void run_join_tests() {
     a_joiner_takes_no_damage();
     a_joiner_takes_progress_quietly();
     go_to_host_from_the_pause_page();
+    a_member_far_after_the_hosts_scene_goes_to_it();
     go_to_host_falls_back_to_the_landing();
     the_ship_warns_before_it_takes_a_member();
     a_member_takes_off_from_its_own_pad();

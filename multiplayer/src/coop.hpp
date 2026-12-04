@@ -258,6 +258,12 @@ constexpr std::uint64_t kSafeFreshMs = 2000;
 constexpr std::uint64_t kShieldMs = 3000;
 constexpr std::uint64_t kQuietMs = 5000;
 constexpr std::uint64_t kGoAgainMs = 5000;
+// After the host's scene or camera shot ends in the level a member shares, how long until the
+// member is checked, and how long it may take him to be in control for it; how far from the host
+// he stands before he is sent to it (Go to host), in the game's world units (about metres).
+constexpr std::uint64_t kFollowAfterMs = 1000;
+constexpr std::uint64_t kFollowWithinMs = 15000;
+constexpr float kFollowFar = 30.0f;
 // The warning a member has before the host's ship takes it along.
 constexpr std::uint64_t kTravelWarnMs = 2500;
 // A member's take-off from its pad: how long it may take to leave before the plain flight does it.
@@ -1083,6 +1089,8 @@ private:
     void tick_place(std::uint64_t now, const GameStatus& status);
     // The host: remembers its last safe pose.
     void tick_safe(std::uint64_t now, const GameStatus& status);
+    // A member far from the host when the host's scene ends is sent to it (coop_join.cpp).
+    void tick_follow(std::uint64_t now, const GameStatus& status);
     // A new `play` of the host's: what the old one left, on either side (coop_join.cpp).
     void clear_game();
     // The host's game asked of a member in a level (Starting again).
@@ -1291,6 +1299,11 @@ private:
     // Scenes: the host's (as LEVEL says, or this game's for the host), the last sent, when a
     // member's skip was last asked, the barrier's start.
     bool host_scene_ = false;
+    // tick_follow: whether the host was in a scene at the last tick, the level it started in, and
+    // when the member is checked (0: not due).
+    bool follow_was_scene_ = false;
+    int follow_level_ = -1;
+    std::uint64_t follow_at_ = 0;
     bool sent_scene_ = false;
     std::uint64_t skip_ms_ = 0;
     std::uint64_t host_out_since_ = 0;

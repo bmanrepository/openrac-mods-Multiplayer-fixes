@@ -174,6 +174,10 @@ The world is the host's:
   have not just been hurt, and a lift's to those on it, whoever set it off. Only the camera moves:
   nobody is held, and pressing anything or being hit brings the camera back to you at once. A
   member's shot leaves the host's camera and Ratchet alone.
+- **Left behind by a scene**: when the host's scene or camera shot ends in the level a member
+  plays, a member in control who stands more than about 30 metres from the host is sent to it, as
+  Go to host does (a safe spot beside it), a second after: a scene or a trigger that took the host
+  through a door that shut, or to another area, leaves nobody stuck behind.
 - **Scenes hide the others**: while a scene plays in your game, the other players' Ratchets, what
   they hold and their shots are not shown; they are back as soon as the scene is over.
 - **Scenes end together**: when the host is out of its scene, a member still in one is skipped

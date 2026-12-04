@@ -680,6 +680,7 @@ void Coop::tick_member(std::uint64_t now, const GameStatus& status) {
 
     tick_joining(now, status);
     tick_place(now, status);
+    tick_follow(now, status);
 
     // A joiner's gifts come quietly, and a while after.
     const bool quiet = joining_ || now < quiet_until_;

@@ -323,6 +323,62 @@ bool Coop::can_go() const {
            && placing_ == PlaceFor::kNone && game_.can_place();
 }
 
+void Coop::tick_follow(std::uint64_t now, const GameStatus& status) {
+    // Only a member in a party follows.
+    if (session_.role().host() || !session_.in_party()) {
+        follow_was_scene_ = false;
+        follow_at_ = 0;
+        return;
+    }
+
+    // The host's scene (or camera shot: its game's scene phase) starts: the level it is in.
+    if (host_scene_ && !follow_was_scene_) {
+        follow_level_ = host_level_;
+    }
+
+    // It ends in that level, the one this game plays: the member is checked a moment after (its
+    // own copy of the scene over, the barrier's hold let go). A ship's flight ends elsewhere.
+    if (!host_scene_ && follow_was_scene_ && host_level_ == follow_level_
+        && status.level == host_level_) {
+        follow_at_ = now + kFollowAfterMs;
+    }
+
+    follow_was_scene_ = host_scene_;
+
+    // Nothing due yet.
+    if (follow_at_ == 0 || now < follow_at_) {
+        return;
+    }
+
+    // Never in control for it (a menu, a scene of its own): let be.
+    if (now - follow_at_ > kFollowWithinMs) {
+        follow_at_ = 0;
+        return;
+    }
+
+    // Only in control, not held for a wait, the host not in another scene.
+    if (status.phase != kPhasePlaying || hold_ || host_scene_) {
+        return;
+    }
+
+    Pose me;
+    Pose host;
+
+    // Where both stand, in this level.
+    if (!game_.hero(me) || !latest(session_.host(), host) || host.level != status.level) {
+        return;
+    }
+
+    follow_at_ = 0;
+
+    // A scene or a trigger that moved the host left this player behind (a door shut, another
+    // area): sent to the host as Go to host does, to a safe spot beside it.
+    if (wire::distance2(me.position, host.position) > kFollowFar * kFollowFar) {
+        log("the host's scene is over and the host is far: going to the host");
+        go_to_host(now);
+    }
+}
+
 bool Coop::go_to_host(std::uint64_t now) {
     // Go to host works only when allowed, and not again within kGoAgainMs.
     if (!can_go() || now < go_again_ms_) {
