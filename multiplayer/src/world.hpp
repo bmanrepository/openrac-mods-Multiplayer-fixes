@@ -521,9 +521,21 @@ inline bool rider_class(int oclass) {
     return any_of_class(oclass, {651, 685, 792, 844, 886, 1416, 1826});
 }
 
-// Every game runs its own copy: crates, pickups, interactables.
+// What follows a bolt crank by changing its own class: Eudora's bridge (eudora_bridge_update, in
+// rac1-decomp's big_axebot.c) is placed as 432, makes itself 1052 (folded) on its first update and
+// 432 again once its crank is fully turned, its model and collision with it. A copy driven from the
+// host never ran that first update, or did and missed the second, so it kept the other class from
+// the host's, and the host's animation drew nothing of it: the bridge was invisible (and came back
+// or went with a death's reload). Each game runs its own: it follows that game's crank, which CRANK
+// keeps turned as in the others (world_crank.cpp).
+inline bool crank_follower_class(int oclass) {
+    return oclass == 432 || oclass == 1052;
+}
+
+// Every game runs its own copy: crates, pickups, interactables, what follows a crank by its class.
 inline bool local_class(int oclass) {
-    return crate_class(oclass) || pickup_class(oclass) || interactable_class(oclass);
+    return crate_class(oclass) || pickup_class(oclass) || interactable_class(oclass)
+           || crank_follower_class(oclass);
 }
 
 // The bolt classes (bolts, hexnut, starnut, circlenut), spawned and shared.
