@@ -138,6 +138,23 @@ void Coop::tick_host(std::uint64_t now, const GameStatus& status) {
         }
     }
 
+    // A load into another level straight from one the host stood in is the host's departure, also
+    // when the ship's planet select never reached the mod (its hook point not called: then no
+    // member heard of the leave, and each had to fly its own ship). One the hook told is not told
+    // twice.
+    if (status.phase == kPhaseLoading && host_was_level_ >= 0 && status.level >= 0
+        && status.level != host_was_level_ && !(arriving_ && travel_dest_ == status.level)) {
+        log("the host's game loads level " + std::to_string(status.level) + " from "
+            + std::to_string(host_was_level_) + ": a departure, the party leaves too");
+        ship_travel(status.level, host_was_level_);
+    }
+
+    if (in_level(status.phase)) {
+        host_was_level_ = status.level;
+    } else if (status.phase != kPhaseLoading) {
+        host_was_level_ = -1;
+    }
+
     tick_arrival(now, status);
     tick_safe(now, status);
     host_played_ = host_played_ || in_level(status.phase);

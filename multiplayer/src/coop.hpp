@@ -1330,6 +1330,7 @@ private:
     bool arriving_ = false;
     std::uint64_t depart_ms_ = 0;
     std::uint32_t depart_loads_ = 0;
+    int host_was_level_ = -1;  // The level the host's game last stood in (-1: none, or the title).
     std::vector<std::int32_t> waiting_for_;
     bool sent_arriving_ = false;
     bool heard_travel_ = false;

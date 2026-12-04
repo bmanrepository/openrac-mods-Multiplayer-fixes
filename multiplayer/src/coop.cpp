@@ -846,6 +846,7 @@ void Coop::reset() {
     in_scene_ = skip_asked_ = false;
     host_level_ = -1;
     sent_level_ = -2;
+    host_was_level_ = -1;
     pose_sent_ = false;
     travel_ = 0;
     travel_dest_ = -1;

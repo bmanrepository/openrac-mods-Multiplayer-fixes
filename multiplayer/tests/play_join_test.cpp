@@ -425,6 +425,40 @@ void the_ship_holds_for_a_member_by_the_hosts_rule() {
     }
 }
 
+// The host's game loading another level from its own is a departure, also when the planet select
+// never reached the mod; one the planet select told is not told twice; a death's reload is none.
+void a_hosts_load_into_another_level_takes_the_party() {
+    const auto flights = [](Party& p) {
+        return std::count(p.member.game.calls.begin(), p.member.game.calls.end(), "travel 5");
+    };
+    {
+        Party p;
+        p.host.game.now = {mp::kPhaseLoading, 5, 2};
+        p.run(mp::kTravelWarnMs + 500);
+        CHECK(p.host.coop.arriving());
+        CHECK(flights(p) >= 1);
+    }
+    {
+        Party p;
+        CHECK(p.host.coop.ship_travel(5, 3));
+        p.run(100);
+        p.host.game.now = {mp::kPhaseLoading, 5, 2};
+        p.run(100);
+        CHECK(std::none_of(p.host_log.begin(), p.host_log.end(), [](const std::string& l) {
+            return l.find("a departure") != std::string::npos;
+        }));
+        p.run(mp::kTravelWarnMs + 500);
+        CHECK(flights(p) >= 1);
+    }
+    {
+        Party p;
+        p.host.game.now = {mp::kPhaseLoading, 3, 2};
+        p.run(mp::kTravelWarnMs + 500);
+        CHECK(!p.host.coop.arriving());
+        CHECK(flights(p) == 0);
+    }
+}
+
 // A member on its feet takes off from its own pad; one that can't, or that did not get away, flies.
 void a_member_takes_off_from_its_own_pad() {
     const auto flights = [](Party& p) {
@@ -697,6 +731,7 @@ void run_join_tests() {
     the_ship_warns_before_it_takes_a_member();
     a_member_takes_off_from_its_own_pad();
     the_ship_holds_for_a_member_by_the_hosts_rule();
+    a_hosts_load_into_another_level_takes_the_party();
     a_wait_can_be_voted_away();
     the_host_goes_on_from_a_scene_wait();
     a_vote_ends_a_members_wait_for_the_hosts_scene();

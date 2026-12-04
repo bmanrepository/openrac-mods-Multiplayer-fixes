@@ -142,6 +142,7 @@ void Coop::take_over(std::uint16_t travel, std::uint16_t scene, Bytes save, std:
     leave_dest_ = -1;
     host_level_ = in_level(status.phase) ? status.level : -1;
     sent_level_ = -2;
+    host_was_level_ = -1;
     level_ms_ = 0;
     safe_ms_ = 0;
     relay_.clear();
