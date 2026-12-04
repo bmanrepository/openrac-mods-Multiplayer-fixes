@@ -456,6 +456,11 @@ void Coop::handle(std::int32_t sender, const Bytes& bytes) {
                     depart_ms_ = now;
                     log("the host's ship leaves for level " + std::to_string(dest)
                         + ": leaving with it soon");
+                } else {
+                    // Said, so a log shows why a departure was not followed.
+                    log("the host's ship leaves for level " + std::to_string(heard_dest)
+                        + ": not followed (" + (dest < 0 ? "no such level here" : "not in the host's game")
+                        + ")");
                 }
             }
 

@@ -179,6 +179,11 @@ void Coop::send_level(std::uint64_t now, int level, bool scene) {
 }
 
 bool Coop::ship_travel(int dest, int here) {
+    // Said each time, so a log shows the planet select reached the mod.
+    log("the ship's planet select: level " + std::to_string(dest) + " from "
+        + std::to_string(here) + (session_.role().host() ? " (host)" : " (member)")
+        + (play_ != 0 && applied_ != play_ ? ", not in the host's game" : ""));
+
     // A landing again where the ship is, or no party's game: as the game does.
     if (dest == here || !session_.in_party() || play_ == 0) {
         return true;
