@@ -54,6 +54,7 @@
 //   name    (string, default empty)  The player's name (3 to 16 letters, digits, underscores);
 //           empty or invalid: the launcher's Multiplayer name.
 
+#include <cstddef>
 #include <ctime>
 #include <memory>
 
@@ -390,8 +391,12 @@ private:
 void draw_tags(void*, const openrac_overlay* overlay) {
     float camera[3];
 
-    // An older port's handle has no text_width: no tags, as with no overlay at all.
-    if (g == nullptr || overlay->size < sizeof(openrac_overlay) || !g->game->camera(camera)) {
+    // An older port's handle has no text_width: no tags, as with no overlay at all. Only what the
+    // tags call counts: the whole handle of the SDK built against (1.33's set_blend and on) is more
+    // than a port of an older interface hands over, and asking for it left every tag undrawn.
+    constexpr std::size_t kTagsNeed =
+        offsetof(openrac_overlay, text_width) + sizeof(overlay->text_width);
+    if (g == nullptr || overlay->size < kTagsNeed || !g->game->camera(camera)) {
         return;
     }
 
