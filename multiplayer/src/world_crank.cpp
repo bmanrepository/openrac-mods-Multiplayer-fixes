@@ -223,6 +223,17 @@ void World::take_crank(std::int32_t sender, Reader& r) {
         return;
     }
 
+    // Nor if he took it this very frame, before this game's books heard of it: a crank not driven
+    // is only turning with this game's hero on it, and driving it then would stop the update that
+    // lets him go (he would be stuck turning it).
+    if (!ours) {
+        CrankState mine;
+
+        if (game_.crank_read(slot, moby->second.oclass, mine) && mine.state == kCrankTurning) {
+            return;
+        }
+    }
+
     heard.progress = std::fmin(std::fmax(heard.progress, 0.0f), 1.0f);
 
     // Turning there: driven here (its update would let it go, with no hero of this game's on it),

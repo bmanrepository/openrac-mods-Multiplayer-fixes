@@ -375,6 +375,17 @@ namespace {
 // its collision at +0x94 (0: none; the collision queries pass over it), its class number at +0xA6.
 // The class header keeps the class's collision at +0x10, which the game copies to the moby.
 constexpr openrac::gaddr kMobyBytes = 0x100u;
+
+// Whether `bytes` at the game address `a` lie in the console's main memory (32 MiB), above its
+// first page. The SDK's Memory reads and writes wherever it is told: a pointer read from the game
+// that is not one (a slot not holding a moby, a level mid-load) would have the mod read or write
+// outside game memory, and the port would crash. Every address this file builds from a pointer it
+// read is checked here first.
+constexpr openrac::gaddr kGameRamEnd = 0x02000000u;
+constexpr openrac::gaddr kGameRamStart = 0x00001000u;
+bool in_ram(openrac::gaddr a, openrac::gaddr bytes) {
+    return a >= kGameRamStart && a < kGameRamEnd && bytes <= kGameRamEnd - a;
+}
 constexpr openrac::gaddr kMobyClassHeader = 0x24u;
 constexpr openrac::gaddr kMobyCollision = 0x94u;
 constexpr openrac::gaddr kMobyClass = 0xA6u;
@@ -398,6 +409,11 @@ openrac::gaddr ModGame::moby_address(int slot, int oclass) {
     const openrac::Memory memory = mod_.memory();
     const auto base = memory.read<std::uint32_t>(mod_.relocate(disc->moby_array));
     const openrac::gaddr moby = base + static_cast<openrac::gaddr>(slot) * kMobyBytes;
+
+    // A moby array, and a moby in it, in game memory (a slot past any sane count reads nothing).
+    if (!in_ram(base, kMobyBytes) || slot > 0xFFFF || !in_ram(moby, kMobyBytes)) {
+        return 0;
+    }
 
     // The slot must hold the moby the listing named: its class, read back (-1: any class, for a
     // slot the port has just answered for).
@@ -450,7 +466,12 @@ bool ModGame::pose_carrying(int slot, const mp::Pose& pose) {
     // A moby that carries what stands on it: where it was before it is put in this pose.
     if (moby != 0 && (memory.read<std::uint16_t>(moby + kMobyFlags) & kMobyCarries) != 0) {
         const auto vars = memory.read<std::uint32_t>(moby + kMobyVars);
-        carry = vars != 0 ? memory.read<std::uint32_t>(vars + 8) : 0u;
+        carry = in_ram(vars, 12) ? memory.read<std::uint32_t>(vars + 8) : 0u;
+
+        // The record is written whole (two vectors): it must lie in game memory.
+        if (!in_ram(carry, 0x20)) {
+            carry = 0;
+        }
 
         for (openrac::gaddr i = 0; carry != 0 && i < 3; ++i) {
             was_at[i] = memory.read<float>(moby + kMobyPosition + 4 * i);
@@ -459,6 +480,18 @@ bool ModGame::pose_carrying(int slot, const mp::Pose& pose) {
     }
 
     const bool posed = mod_.moby_pose(slot, moby_of(pose));
+
+    // The moby at that address is the one just posed (its position is the pose's): else the
+    // address is not this slot's moby, and nothing is written.
+    if (posed && carry != 0) {
+        for (openrac::gaddr i = 0; i < 3; ++i) {
+            const float at = memory.read<float>(moby + kMobyPosition + 4 * i);
+
+            if (!(std::fabs(at - pose.position[i]) < 0.01f)) {
+                carry = 0;
+            }
+        }
+    }
 
     // The step and turn it took, written where its own update would: a hero on it moves with it.
     if (posed && carry != 0) {
@@ -573,8 +606,8 @@ bool ModGame::crank_read(int slot, int oclass, mp::CrankState& out) {
     const openrac::Memory memory = mod_.memory();
     const auto vars = moby != 0 ? memory.read<std::uint32_t>(moby + kMobyVars) : 0u;
 
-    // A crank with no variables (one the level left bare) has nothing to read.
-    if (vars == 0) {
+    // A crank with no variables (one the level left bare), or none in game memory: nothing to read.
+    if (!in_ram(vars, 4)) {
         return false;
     }
 
@@ -589,8 +622,8 @@ bool ModGame::crank_write(int slot, int oclass, const mp::CrankState& in) {
     const openrac::Memory memory = mod_.memory();
     const auto vars = moby != 0 ? memory.read<std::uint32_t>(moby + kMobyVars) : 0u;
 
-    // As above: no variables, nothing to write.
-    if (vars == 0) {
+    // As above: no variables (or none in game memory), nothing to write.
+    if (!in_ram(vars, 4)) {
         return false;
     }
 
@@ -610,10 +643,12 @@ bool ModGame::moby_make_solid(int slot, int oclass) {
     }
 
     const auto header = memory.read<std::uint32_t>(moby + kMobyClassHeader);
-    const auto collision = header != 0 ? memory.read<std::uint32_t>(header + kClassCollision) : 0u;
+    const auto collision =
+        in_ram(header, kClassCollision + 4) ? memory.read<std::uint32_t>(header + kClassCollision) : 0u;
 
-    // A class with no collision of its own has none to give.
-    if (collision == 0) {
+    // A class with no collision of its own has none to give (nor one outside game memory, which
+    // the game's own collision queries would then read).
+    if (!in_ram(collision, 4)) {
         return false;
     }
 
