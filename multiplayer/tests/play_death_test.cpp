@@ -473,6 +473,15 @@ void class_lists_after_reading_the_updates() {
     // Eudora's crank bridge, both of the classes it takes: each game's own.
     CHECK(mp::local_class(432) && mp::local_class(1052) && !mp::interactable_class(432));
 
+    // The level's look, drawn from its own update: each game's own; what has a part in the game
+    // stays the host's.
+    for (const int oclass : {678, 751, 854, 1111, 1848, 832}) {
+        CHECK(mp::look_class(oclass) && mp::local_class(oclass));
+    }
+    for (const int oclass : {831, 902, 655, 651, 1212, 1818}) {
+        CHECK(!mp::local_class(oclass));
+    }
+
     // Stay the host's (boarding Giant Clank), and the held items' mobys are never placed.
     for (const int oclass : {1451, 1899, 208, 454, 1251, 152}) {
         CHECK(!mp::local_class(oclass));

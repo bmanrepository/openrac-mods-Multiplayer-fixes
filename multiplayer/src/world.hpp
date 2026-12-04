@@ -532,10 +532,35 @@ inline bool crank_follower_class(int oclass) {
     return oclass == 432 || oclass == 1052;
 }
 
-// Every game runs its own copy: crates, pickups, interactables, what follows a crank by its class.
+// The level's look, drawn by a callback its update registers each frame (AddDrawCallback; the
+// list is emptied every frame): a copy driven from the host runs no update, so a member saw none of
+// it. Read from the updates (rac1-decomp), each checked to draw and animate only (no hit, damage,
+// kill, spawn, collision, camera or hero state; some read the hero's position, for ripples or
+// tiling, which is right of each game's own hero):
+//   Novalis: 678, 761, 1225 scroll layers, 751 pool tiles, 1848 environment-mapped meshes;
+//   760, 809 smoke and fire (Veldin, Novalis, Gemlik); Aridia: 854 ocean; 1060 red orb;
+//   994 an ambient sound stream (Kerwan); 832 the Visibomb's outside-the-zone overlay (each
+//   player's own); Rilgar: 879 ocean; Batalia: 327 water splash, 600, 671, 1649 mesh effects;
+//   Umbris: 1018 ocean; Pokitaru: 1111 ocean (also Gaspar), 1158 water tiles, 1903, 1919 layered
+//   effects; Hoven: 19 water tiles, 1901 texture layers; Gemlik: 1263, 1393 pool tiles;
+//   Quartu, Kalebo III, the Fleet: ripple strips, draw-only mobys, 1947 reflection, 1772 backdrop.
+// Not those with a part in the game (Rilgar's flood water 831, Umbris' water plates, electric water
+// 655, the background ships a skill point counts, Aridia's elevator 651, whose rings are drawn so):
+// they stay the host's.
+inline bool look_class(int oclass) {
+    return any_of_class(
+        oclass, {678,  761,  1225, 751,  1848, 760,  809,  854,  1060, 994,  832,  879,  327,
+                 600,  671,  1649, 1018, 1111, 1158, 1903, 1919, 19,   1901, 1263, 1393, 1405,
+                 1406, 1407, 1408, 1409, 1426, 1565, 1567, 1907, 1908, 1910, 1911, 1913, 1918,
+                 1952, 1947, 1772}
+    );
+}
+
+// Every game runs its own copy: crates, pickups, interactables, what follows a crank by its class,
+// the level's look.
 inline bool local_class(int oclass) {
     return crate_class(oclass) || pickup_class(oclass) || interactable_class(oclass)
-           || crank_follower_class(oclass);
+           || crank_follower_class(oclass) || look_class(oclass);
 }
 
 // The bolt classes (bolts, hexnut, starnut, circlenut), spawned and shared.
