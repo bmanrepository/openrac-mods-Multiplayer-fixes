@@ -957,7 +957,9 @@ mp::ModList ModGame::mod_list() {
         // A player's own mod is compared by nothing: its name is enough.
         if (m.counts()) {
             for (const openrac::ModSetting& s : mod_.mod_settings(e.index)) {
-                m.settings.push_back({s.key, s.name, s.value, s.shown, s.party, s.is_default});
+                m.settings.push_back(
+                    {s.key, s.name, s.value, s.shown, mp::setting_party(e.id, s.party), s.is_default}
+                );
             }
         }
 

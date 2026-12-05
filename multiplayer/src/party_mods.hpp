@@ -78,6 +78,13 @@ constexpr int kSettingShared = 0;
 constexpr int kSettingOwn = 1;
 constexpr int kSettingHost = 2;
 
+// Who a setting of a mod is shared with in a party. Difficulty gives every member its host's
+// sliders, Chaos and events itself (its party rules: a member plays by them, whatever its own), so
+// its shared settings are the host's here: a member's are never compared, and any of them joins.
+inline int setting_party(const std::string& mod_id, int party) {
+    return mod_id == "difficulty" && party == kSettingShared ? kSettingHost : party;
+}
+
 // How often a member says MODS until the host's comes, how long a member that says nothing is
 // only being checked, and how often the host looks at its mods' rules.
 constexpr std::uint64_t kModsMs = 2000;

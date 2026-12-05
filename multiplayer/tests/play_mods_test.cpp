@@ -496,6 +496,22 @@ void builds_and_the_end() {
     tick({&member2}, 16);
     CHECK(member2.game.calls.back() == "travel -1" && !member2.coop.playing());
 }
+// Difficulty's shared settings are the host's (it gives a member its host's values itself): a
+// member's never differ; its own and those of other mods are as their manifest says.
+void difficultys_settings_are_the_hosts() {
+    using mp::setting_party;
+    CHECK(setting_party("difficulty", mp::kSettingShared) == mp::kSettingHost);
+    CHECK(setting_party("difficulty", mp::kSettingOwn) == mp::kSettingOwn);
+    CHECK(setting_party("item_randomizer", mp::kSettingShared) == mp::kSettingShared);
+
+    mp::ModList host;
+    mp::ModList member;
+    host.mods.push_back({"difficulty", "Difficulty", "1.3.0", mp::kModGameplay,
+                         {{"bolts", "Bolt drops", "2", "2", setting_party("difficulty", 0), false}}});
+    member.mods.push_back({"difficulty", "Difficulty", "1.3.0", mp::kModGameplay,
+                           {{"bolts", "Bolt drops", "1", "1", setting_party("difficulty", 0), true}}});
+    CHECK(mp::compare_mods(member, host).empty());
+}
 }  // namespace
 
 void run_mods_tests() {
@@ -510,6 +526,7 @@ void run_mods_tests() {
     another_party_starts_clean();
     long_names_keep_what_the_line_says();
     an_older_game_is_not_taken();
+    difficultys_settings_are_the_hosts();
 }
 
 }  // namespace mpt

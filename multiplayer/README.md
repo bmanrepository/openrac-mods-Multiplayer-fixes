@@ -288,6 +288,10 @@ joining a game that is on. Mods declare what they are in their `openrac-mod.json
 A setting of a gameplay mod may say `"multiplayer": "own"`, each player's (Detailed log, Spoiler
 log), or `"multiplayer": "host"`, which the host's rules bring (the seeds). Neither is compared.
 
+**Difficulty's settings are the host's.** Difficulty gives every member the host's sliders, Chaos and
+events itself (its party rules), so this build compares none of its settings: a member needs
+Difficulty on, at the host's version, with any settings, and plays by the host's.
+
 When another player takes over as host, the party's rules stay as they were. Its game tells each
 of its mods that took them that it hosts now (an empty delivery: 0 bytes, which no host publishes),
 and passes on the rules a mod publishes after that: Difficulty then runs the events and the enemy
